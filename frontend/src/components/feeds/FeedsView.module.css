@@ -76,13 +76,13 @@
 .empty h3 { font-weight: 500; }
 .empty p { margin: 12px 0 20px; font-size: 13px; color: var(--text-secondary); }
 .endnote { text-align: center; color: var(--text-secondary); font-size: 11px; line-height: 1.9; margin: 16px 0 0; }
-.page button:focus-visible, .page a:focus-visible, .embedded button:focus-visible, .embedded a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+ .embedded button:focus-visible, .embedded a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (min-width: 1500px) { .main { max-width: 1500px; } }
-@media (max-width: 640px) { .main { padding: 40px 20px 20px; } .main.mainEmpty { padding-block: 32px; } .interests { padding: 18px; margin-bottom: 40px; } .formBottom { align-items: flex-start; flex-direction: column; } .primary { width: 100%; } .feedHeading { align-items: flex-start; flex-direction: column; gap: 12px; } .applied { align-items: flex-start; flex-direction: column; gap: 12px; } }
+@media (max-width: 640px) { .main { padding: 40px 20px 20px; } .interests { padding: 18px; margin-bottom: 40px; } .formBottom { align-items: flex-start; flex-direction: column; } .primary { width: 100%; } .feedHeading { align-items: flex-start; flex-direction: column; gap: 12px; } .applied { align-items: flex-start; flex-direction: column; gap: 12px; } }
 
 .actions { display: flex; align-items: center; gap: 8px; }
 .secondary { height: 36px; border: 1px solid var(--border); background: transparent; color: var(--text-primary); padding: 0 14px; font-size: 13px; border-radius: 9px; white-space: nowrap; }
-.page button:disabled, .embedded button:disabled { cursor: not-allowed; opacity: .5; }
+ .embedded button:disabled { cursor: not-allowed; opacity: .5; }
 .status { display: flex; align-items: center; justify-content: center; gap: 14px; text-align: left; font-size: 12px; line-height: 1.8; color: var(--text-secondary); margin: 16px 0; }
 .status:empty { display: none; }
 .error { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; max-width: 740px; margin: 24px auto; color: var(--text-secondary); font-size: 13px; line-height: 1.7; text-align: center; }
@@ -95,11 +95,9 @@
 .card h3 a:hover { color: var(--accent); }
 @media (max-width: 640px) { .actions { width: 100%; } .actions .primary { width: auto; flex: 1; } }
 
-
 .paperLink::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .cardFooter button { position: relative; z-index: 2; }
 .card:has(.paperLink:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
-
 
 .statusHint { display: block; font-size: 11px; color: var(--text-tertiary); }
 .searchAnimation { position: relative; flex: 0 0 34px; width: 34px; height: 36px; }
