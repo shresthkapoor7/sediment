@@ -1,4 +1,5 @@
-.main { max-width: 40rem; }
+/* Doubled so it beats WorkspacesView's .main whatever order the two stylesheets load in. */
+.main.main { max-width: 40rem; }
 .navLink { padding: 0 .625rem; color: var(--text-secondary); font-size: .8125rem; font-weight: 500; text-decoration: none; }
 .navLink:hover { color: var(--text-primary); }
 .card { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-secondary); }
@@ -18,5 +19,5 @@
 .secondary { border: 1px solid var(--border); background: transparent; color: var(--text-primary); }
 .secondary:hover { border-color: var(--text-tertiary); }
 .secondary:disabled { opacity: .5; cursor: default; }
-@media (max-width: 640px) { .main { padding-top: 32px; } }
+@media (max-width: 640px) { .main.main { padding-top: 32px; } }
 .here { padding: 0 .625rem; font-size: .8125rem; font-weight: 500; color: var(--text-primary); }
