@@ -51,8 +51,16 @@ async function apiFetch(input: string, init: RequestInit = {}): Promise<Response
   const headers = new Headers(init.headers);
   headers.delete("Authorization");
   for (const [name, value] of Object.entries(identityHeaders())) headers.set(name, value);
-  return fetch(input, { ...init, headers });
+  try {
+    return await fetch(input, { ...init, headers });
+  } catch (error) {
+    // The browser's "Failed to fetch" / "Load failed" means we never reached the server; say so in plain words.
+    // Aborts are left alone so callers can still tell a cancelled request apart.
+    if (error instanceof TypeError) throw new Error(OFFLINE_MESSAGE, { cause: error });
+    throw error;
+  }
 }
+export const OFFLINE_MESSAGE = "Couldn’t reach Sediment. Check your connection and try again.";
 export { apiFetch };
 
 /** Who is calling: the account token when signed in, and always the browser ID (the backend uses it when
