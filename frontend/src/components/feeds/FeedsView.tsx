@@ -200,7 +200,7 @@ export function FeedsView({ ready = true, onSearch, onStartWorkspace, searching,
 
   return <div className={styles.embedded}>
     <main className={styles.main}>
-      {error && <div className={styles.error} role="alert"><p>{error}</p>{(!feed || needsReload) && <button disabled={!!pending} onClick={reload}>Reload feed</button>}</div>}
+      {error && <div className={styles.error} role="alert"><p>{error === "Failed to fetch" ? "Couldn’t reach Sediment. Check your connection and try again." : error}</p>{(!feed || needsReload) && <button disabled={!!pending} onClick={reload}>Reload feed</button>}</div>}
       {!editing ? withStartBarTarget(<StartBar
         mode={startMode ?? "paper"}
         onModeChange={setStartMode}

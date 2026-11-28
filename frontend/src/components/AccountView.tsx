@@ -102,7 +102,7 @@ export function AccountView() {
                     </p>
                   </>
                 ) : usageFailed ? (
-                  <div className={styles.actions}>
+                  <div className={styles.retry}>
                     <p className={styles.note}>Couldn&apos;t load today&apos;s usage.</p>
                     <button type="button" className={styles.secondary} onClick={retryUsage}>Try again</button>
                   </div>

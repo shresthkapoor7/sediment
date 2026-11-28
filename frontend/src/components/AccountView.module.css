@@ -11,6 +11,7 @@
 .email { margin-top: 2px; color: var(--text-tertiary); font-size: 13px; }
 .meter { height: 6px; margin-bottom: .625rem; overflow: hidden; border-radius: 999px; background: var(--bg-tertiary); }
 .meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.retry { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .primary, .secondary { height: 2.125rem; padding: 0 .875rem; border-radius: 8px; font: 500 13px var(--font-sans), sans-serif; cursor: pointer; }
 .primary { margin-top: 1rem; border: 0; background: var(--accent); color: var(--on-accent); }
