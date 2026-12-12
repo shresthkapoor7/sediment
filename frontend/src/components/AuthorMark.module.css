@@ -1,0 +1,3 @@
+.mark { display: inline-grid; place-items: center; width: 16px; height: 16px; flex-shrink: 0; color: var(--text-secondary); }
+.claude { color: #d97757; }
+.initial { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: color-mix(in srgb, var(--text-primary) 14%, transparent); color: var(--text-primary); font: 600 9px/1 var(--font-sans), sans-serif; }

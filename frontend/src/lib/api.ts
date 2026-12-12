@@ -1,5 +1,6 @@
 import type { CanvasOp, CanvasOpSource } from "./canvas-ops";
 import {
+  CanvasAuthors,
   CanvasDetails,
   GlobalChatResponse,
   GlobalChatStreamEvent,
@@ -468,6 +469,12 @@ export async function postCanvasOps(graphId: string, ops: CanvasOp[], via: Canva
     throw new APIError(detail || `Saving the canvas failed with status ${response.status}`, response.status);
   }
   return response.json();
+}
+
+export async function fetchCanvasAuthors(graphId: string): Promise<CanvasAuthors> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/authors`, { headers: identityHeaders() });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
+  return ((await response.json()) as { items: CanvasAuthors }).items;
 }
 
 export async function updateSavedGraph(

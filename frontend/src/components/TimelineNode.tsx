@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { m } from "framer-motion";
-import { TimelineNode as TNode, NodeBorderColor } from "@/lib/types";
+import { CanvasAuthor, TimelineNode as TNode, NodeBorderColor } from "@/lib/types";
 import { NODE_BORDER_COLOR_OPTIONS, nodeBorderColorCss } from "@/lib/node-style";
 import { NODE_DIMENSIONS } from "@/lib/layout-constants";
+import { AuthorMark } from "./AuthorMark";
 import styles from "./TimelineNode.module.css";
 
 interface TimelineNodeProps {
   node: TNode;
+  addedBy?: CanvasAuthor;
   index: number;
   onClick: (id: number) => void;
   /** Called while the card is dragged, with its new canvas position. */
@@ -46,6 +48,7 @@ function authorLine(authors?: string[]) {
 
 export function TimelineNodeCard({
   node,
+  addedBy,
   index,
   onClick,
   onMove,
@@ -180,7 +183,10 @@ export function TimelineNodeCard({
         </div>
         <p className={styles.title} title={paper.title}>{paper.title}</p>
         {paper.summary && <p className={styles.summary}>{paper.summary}</p>}
-        <p className={styles.authors}>{authors}</p>
+        <div className={styles.foot}>
+          <p className={styles.authors}>{authors}</p>
+          <AuthorMark author={addedBy} />
+        </div>
       </div>
 
       {canEdit && (

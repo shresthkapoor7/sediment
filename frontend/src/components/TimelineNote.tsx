@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
-import { SpecialNoteFile, TimelineNote } from "@/lib/types";
+import { CanvasAuthor, SpecialNoteFile, TimelineNote } from "@/lib/types";
 import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
+import { AuthorMark } from "./AuthorMark";
 import { MarkdownContent } from "./MarkdownContent";
 import bar from "./TimelineNode.module.css";
 
 interface TimelineNoteCardProps {
   note: TimelineNote;
+  addedBy?: CanvasAuthor;
   connectedNodeCount: number;
   activeNodeId?: number | null;
   isConnectedToActiveNode?: boolean;
@@ -33,6 +35,7 @@ interface TimelineNoteCardProps {
 
 export function TimelineNoteCard({
   note,
+  addedBy,
   connectedNodeCount,
   activeNodeId,
   isConnectedToActiveNode = false,
@@ -250,10 +253,12 @@ export function TimelineNoteCard({
               fontFamily: "var(--font-mono), monospace",
               color: "var(--text-secondary)",
               whiteSpace: "nowrap",
+              marginLeft: "auto",
             }}
           >
             {connectedNodeCount} link{connectedNodeCount === 1 ? "" : "s"}
           </span>
+          <AuthorMark author={addedBy} />
         </div>
 
         {specialNote && note.specialNote ? (

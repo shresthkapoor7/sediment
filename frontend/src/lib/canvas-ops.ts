@@ -82,6 +82,12 @@ export function isCanvasOp(value: unknown): value is CanvasOp {
   return VALIDATORS[value.type as CanvasOp["type"]](value);
 }
 
+const ITEM_OPS = new Set<CanvasOp["type"]>([
+  "add_paper", "add_note", "add_notes", "lineage_changes", "note_changes", "delete_node", "delete_note", "restore",
+]);
+/** Whether the op can add or remove papers or notes, as opposed to moving or editing them. */
+export const changesItems = (op: CanvasOp) => ITEM_OPS.has(op.type);
+
 const openalexOf = (data: TimelineData, nodeId: number | null | undefined) =>
   nodeId == null ? undefined : data.nodes[nodeId]?.paper.openalexId;
 const nodeIdOf = (data: TimelineData, openalexId: string) =>

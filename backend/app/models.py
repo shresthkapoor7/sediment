@@ -573,6 +573,20 @@ class CommitCanvasOpsResponse(BaseModel):
     duplicate: bool = False
 
 
+class CanvasAuthor(BaseModel):
+    """Who added an item: a person in the app, the in-app agent, or a connected MCP app acting for a person."""
+    via: Literal["ui", "agent", "mcp"]
+    isYou: bool
+    name: Optional[str] = None
+    app: Optional[str] = None
+    isClaude: bool = False
+
+
+class CanvasAuthorsResponse(BaseModel):
+    # Keyed "paper:<openalexId>" or "note:<id>". Items older than the operation log are absent.
+    items: dict[str, CanvasAuthor]
+
+
 class GraphListItem(BaseModel):
     id: str
     query: str

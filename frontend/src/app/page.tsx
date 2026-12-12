@@ -24,6 +24,7 @@ import {
   APIError,
   APP_VERSION,
   createSavedGraph,
+  fetchCanvasAuthors,
   postCanvasOps,
   fetchSavedGraph,
   fetchUsage,
@@ -39,9 +40,10 @@ import { LandingDemo } from "@/components/LandingDemo";
 import { upgradeLegacyTimelineNoteLayout } from "@/lib/note-layout";
 import { applyTimelineGraphAction } from "@/lib/timeline-actions";
 import { useAuth } from "@/components/AuthProvider";
-import { applyCanvasOp, applyCanvasOps, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
+import { applyCanvasOp, applyCanvasOps, changesItems, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
 import {
+  CanvasAuthors,
   CanvasDetailsChange,
   GraphPaper,
   LineageChange,
@@ -96,6 +98,17 @@ export default function Home() {
   // The queue belongs to one canvas (opsGraphRef); opening another canvas starts a new queue, and a flush that
   // finishes after that leaves the new canvas alone. Entries keep their batch id once sent, so a resend after a
   // failed request is recognised by the server and not applied twice.
+  // Who added what, read from the server's log: again whenever a save may have added, removed or merged in items.
+  const [canvasAuthors, setCanvasAuthors] = useState<{ graphId: string; items: CanvasAuthors } | null>(null);
+  const [authorsRevision, setAuthorsRevision] = useState(0);
+  useEffect(() => {
+    if (!graphId) return;
+    let active = true;
+    fetchCanvasAuthors(graphId)
+      .then((items) => { if (active) setCanvasAuthors({ graphId, items }); })
+      .catch(() => undefined); // The marks are extra; the canvas works without them.
+    return () => { active = false; };
+  }, [graphId, authorsRevision]);
   const pendingOpsRef = useRef<{ op: CanvasOp; via: CanvasOpSource; batchId?: string }[]>([]);
   const opsGraphRef = useRef<string | null>(null);
   const flushRef = useRef<{ graphId: string; promise: Promise<void> } | null>(null);
@@ -274,6 +287,7 @@ export default function Home() {
         pendingOpsRef.current = pendingOpsRef.current.slice(batch.length);
         const expected = graphVersionRef.current + (result.changed ? 1 : 0);
         graphVersionRef.current = result.version;
+        if (result.version !== expected || batch.some((entry) => changesItems(entry.op))) setAuthorsRevision((n) => n + 1);
         // Someone else changed the canvas (also when our ops turned out to be no-ops against their state):
         // adopt the server's canvas and re-apply what is still queued.
         if (result.version !== expected) {
@@ -987,6 +1001,7 @@ export default function Home() {
             >
               <TimelineCanvas
                 data={timelineData!}
+                authors={canvasAuthors?.graphId === graphId ? canvasAuthors?.items : undefined}
                 onGraphAction={handleTimelineGraphAction}
                 onLineageChanges={handleTimelineLineageChanges}
                 onNoteChanges={handleTimelineNoteChanges}

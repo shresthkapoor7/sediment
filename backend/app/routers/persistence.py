@@ -13,7 +13,9 @@ from ..services.special_notes import (
     format_special_note_storage_quota,
     redact_special_notes_from_shared_graph_data,
 )
+from ..services.canvas_authors import fold_authors
 from ..models import (
+    CanvasAuthorsResponse,
     CommitCanvasOpsRequest,
     CommitCanvasOpsResponse,
     GraphListItem,
@@ -164,7 +166,7 @@ async def commit_canvas_ops(graph_id: str, req: CommitCanvasOpsRequest, actor: A
         version = await get_db().rpc("commit_canvas_ops", {
             "p_graph_id": graph, "p_user_id": owner, "p_base_version": req.baseVersion, "p_data": req.data,
             "p_ops": req.ops, "p_actor_kind": actor.kind, "p_actor_id": actor.id, "p_via": via,
-            "p_batch_id": str(req.batchId) if req.batchId else None,
+            "p_batch_id": str(req.batchId) if req.batchId else None, "p_client_id": actor.client_id,
         })
     except SupabaseAPIError as e:
         logger.warning("Canvas commit failed for graph_id=%r", graph_id, exc_info=e)
@@ -174,6 +176,21 @@ async def commit_canvas_ops(graph_id: str, req: CommitCanvasOpsRequest, actor: A
     if not isinstance(version, dict):
         raise HTTPException(status_code=409, detail="The canvas changed; reload and try again.")
     return CommitCanvasOpsResponse(version=int(version["version"]), duplicate=bool(version.get("duplicate")))
+
+
+@router.get("/graphs/{graph_id}/authors", response_model=CanvasAuthorsResponse)
+async def get_graph_authors(graph_id: str, userId: str = Depends(current_actor_id)):
+    """Who added each paper and note, for the marks on the canvas."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        events = await get_db().rpc("canvas_author_events", {"p_graph_id": graph, "p_user_id": owner})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas authors failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load who added what.") from e
+    if events is None:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasAuthorsResponse(items=fold_authors(events, owner))
 
 
 @router.post("/graphs/{graph_id}/share", response_model=ShareGraphResponse)

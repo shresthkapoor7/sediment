@@ -431,6 +431,18 @@ export interface SavedGraph {
   version?: number;
 }
 
+/** Who added a paper or note: a person in the app, the in-app agent, or a connected MCP app acting for a person. */
+export interface CanvasAuthor {
+  via: "ui" | "agent" | "mcp";
+  isYou: boolean;
+  name?: string | null;
+  app?: string | null;
+  isClaude?: boolean;
+}
+
+/** Keyed "paper:<openalexId>" or "note:<id>". */
+export type CanvasAuthors = Record<string, CanvasAuthor>;
+
 export interface SavedGraphListItem {
   id: string;
   query: string;

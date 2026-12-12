@@ -8,7 +8,7 @@ import { DETAIL_PANEL_DEFAULT_WIDTH, DETAIL_PANEL_MAX_WIDTH, DETAIL_PANEL_MIN_WI
 import { TIMELINE_MOBILE_BREAKPOINT_PX } from "@/lib/hover-preview";
 
 const MINIMAP_STORAGE_KEY = "sediment:minimap-enabled";
-import { CanvasDetails, CanvasDetailsChange, TimelineData, ChatSuggestion, GraphPaper, PaperAccessResponse, PaperContentResponse, TimelineNode, PaperChatStreamEvent, TimelineGraphAction, NodeBorderColor, TimelineNote, LineageChange, TimelineNodeColorChange, TimelineNoteChange, SpecialNoteFile, SpecialNoteFileListResponse } from "@/lib/types";
+import { CanvasAuthors, CanvasDetails, CanvasDetailsChange, TimelineData, ChatSuggestion, GraphPaper, PaperAccessResponse, PaperContentResponse, TimelineNode, PaperChatStreamEvent, TimelineGraphAction, NodeBorderColor, TimelineNote, LineageChange, TimelineNodeColorChange, TimelineNoteChange, SpecialNoteFile, SpecialNoteFileListResponse } from "@/lib/types";
 import { NODE_BORDER_COLOR_OPTIONS } from "@/lib/node-style";
 import { SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote } from "@/lib/note-style";
 import peek from "./PaperPeek.module.css";
@@ -71,6 +71,8 @@ function capNodeMessages(messages: ChatMessage[]): ChatMessage[] {
 
 interface TimelineCanvasProps {
   data: TimelineData;
+  /** Who added each paper and note; items without an entry show no mark. */
+  authors?: CanvasAuthors;
   onGraphAction?: (action: TimelineGraphAction) => void;
   /** Undo and redo for the canvas; omitted where the canvas cannot be edited. */
   history?: { undoItems: HistoryItem[]; redoItems: HistoryItem[]; onUndo: (steps: number) => void; onRedo: (steps: number) => void };
@@ -110,6 +112,7 @@ type PaperAccessState = PaperAccessResponse | {
 
 export function TimelineCanvas({
   data,
+  authors,
   onGraphAction,
   history,
   onLineageChanges,
@@ -2043,6 +2046,7 @@ export function TimelineCanvas({
             <TimelineNodeCard
               key={node.id}
               node={node}
+              addedBy={authors?.[`paper:${node.paper.openalexId}`]}
               index={i}
               onClick={handleNodeClick}
               groups={groupLabels}
@@ -2073,6 +2077,7 @@ export function TimelineCanvas({
                 <TimelineNoteCard
                   key={note.id}
                   note={note}
+                  addedBy={authors?.[`note:${note.id}`]}
                   connectedNodeCount={noteConnectionCounts.get(note.id) ?? 0}
                   activeNodeId={activeNodeId}
                   isConnectedToActiveNode={noteIdsConnectedToActiveNode.has(note.id)}
