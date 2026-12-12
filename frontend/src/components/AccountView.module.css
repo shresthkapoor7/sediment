@@ -13,6 +13,11 @@
 .meter { height: 6px; margin-bottom: .625rem; overflow: hidden; border-radius: 999px; background: var(--bg-tertiary); }
 .meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .retry { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.apps { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }
+.apps li > div { min-width: 0; }
+.apps button { flex-shrink: 0; }
+.appName { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
+.url { overflow-wrap: anywhere; color: var(--text-primary); font-size: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .primary, .secondary { height: 2.125rem; padding: 0 .875rem; border-radius: 8px; font: 500 13px var(--font-sans), sans-serif; cursor: pointer; }
 .primary { margin-top: 1rem; border: 0; background: var(--accent); color: var(--on-accent); }
