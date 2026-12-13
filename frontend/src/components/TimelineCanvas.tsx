@@ -375,13 +375,14 @@ export function TimelineCanvas({
   }, [detailPanelWidth]);
 
   const allNodes = Object.values(data.nodes);
-  // Text notes size themselves to their text, so links, bounds and the minimap use the height on screen.
+  // Notes that fit their text are as tall as they measure, so links, bounds and the minimap use that height. A
+  // height the researcher dragged is the one to draw, never the last one measured.
   const [noteHeights, setNoteHeights] = useState<Record<string, number>>({});
   const handleMeasureNote = useCallback((noteId: string, height: number) => {
     setNoteHeights((heights) => heights[noteId] === height ? heights : { ...heights, [noteId]: height });
   }, []);
   const fittedNotes = useMemo<Record<string, TimelineNote>>(() => Object.fromEntries(
-    Object.entries(data.notes ?? {}).map(([id, note]) => [id, !isSpecialNote(note) && noteHeights[id] ? { ...note, height: noteHeights[id] } : note]),
+    Object.entries(data.notes ?? {}).map(([id, note]) => [id, !isSpecialNote(note) && !note.fixedHeight && noteHeights[id] ? { ...note, height: noteHeights[id] } : note]),
   ), [data.notes, noteHeights]);
   const allNotes = Object.values(fittedNotes);
   const maxX =
