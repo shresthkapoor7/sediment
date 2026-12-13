@@ -111,7 +111,7 @@ export function createSedimentMcpServer(token: string): McpServer {
       method: "POST",
       body: JSON.stringify({ userId: "-", query: title, data, metadata: { title, description: description ?? "", titleSetBy: "agent", descriptionSetBy: description ? "agent" : null, nodeCount: 0 } }),
     }) as { id: string };
-    return text({ canvasId: graph.id, title });
+    return text({ canvasId: graph.id, title, description: description ?? "" });
   }));
 
   server.registerTool("update_canvas", {
