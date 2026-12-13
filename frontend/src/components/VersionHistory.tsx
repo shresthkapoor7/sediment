@@ -193,7 +193,7 @@ export function VersionHistory({ graphId, current, beforeLoad, onRestore, onClos
         <button type="button" className={styles.icon} onClick={onClose} aria-label="Back to the canvas" title="Back to the canvas">
           <Icon d="M13 8H3M7 4 3 8l4 4" />
         </button>
-        <h1>{newest ? relativeTime(newest.endedAt) : "Version history"}</h1>
+        <h1>{newest ? relativeTime(newest.endedAt) : "Current version"}</h1>
         {!isCurrent && (
           <button type="button" className={styles.restore} disabled={!ready} onClick={() => { if (shown && newest) onRestore(shown.data, newest.endedAt); }}>
             Restore this version
