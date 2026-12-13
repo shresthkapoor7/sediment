@@ -1916,7 +1916,6 @@ export function TimelineCanvas({
         {authors && (
           <button
             type="button"
-            className="hide-mobile"
             onClick={toggleAuthorMarks}
             title={authorMarksEnabled ? "Hide who worked on what" : "Show who worked on what"}
             aria-pressed={authorMarksEnabled}
