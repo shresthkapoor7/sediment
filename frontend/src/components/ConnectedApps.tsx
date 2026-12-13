@@ -26,8 +26,8 @@ function ConnectorUrl() {
   };
 
   return (
-    <>
-      <code className={styles.url}>{url}</code>
+    <div className={styles.connector}>
+      <span className={styles.url}>{url}</span>
       <button type="button" className={styles.copy} aria-label="Copy connector URL" title="Copy" onClick={() => void copy()}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {result === "copied"
@@ -35,10 +35,10 @@ function ConnectorUrl() {
             : <><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></>}
         </svg>
       </button>
-      <span role="status" className={result === "failed" ? undefined : styles.srOnly}>
-        {result === "copied" ? "Copied" : result === "failed" ? "Couldn’t copy " : ""}
+      <span role="status" className={result === "failed" ? styles.copyFailed : styles.srOnly}>
+        {result === "copied" ? "Copied" : result === "failed" ? "Couldn’t copy" : ""}
       </span>
-    </>
+    </div>
   );
 }
 
@@ -109,10 +109,12 @@ export function ConnectedApps() {
             ))}
           </ul>
         ) : (
-          <p className={styles.note}>
-            No apps connected. To use your canvases from Claude or another MCP client, add{" "}
-            <ConnectorUrl /> as a connector.
-          </p>
+          <>
+            <p className={styles.note}>
+              No apps connected. To use your canvases from Claude or another MCP client, add this URL as a connector.
+            </p>
+            <ConnectorUrl />
+          </>
         )
       ) : failed ? (
         <div className={styles.retry}>

@@ -17,8 +17,10 @@
 .apps li > div { min-width: 0; }
 .apps button { flex-shrink: 0; }
 .appName { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
-.url { overflow-wrap: anywhere; color: var(--text-primary); font-size: 12px; }
-.copy { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); vertical-align: middle; cursor: pointer; }
+.connector { position: relative; display: flex; align-items: center; gap: .5rem; min-height: 2.25rem; margin-top: .75rem; padding: .25rem .375rem .25rem .75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-primary); }
+.url { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-primary); font-size: 13px; }
+.copyFailed { flex-shrink: 0; color: var(--text-secondary); font-size: 12px; }
+.copy { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .copy:hover { background: var(--bg-tertiary); color: var(--text-primary); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
