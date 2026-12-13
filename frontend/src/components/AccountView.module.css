@@ -18,6 +18,9 @@
 .apps button { flex-shrink: 0; }
 .appName { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; }
 .url { overflow-wrap: anywhere; color: var(--text-primary); font-size: 12px; }
+.copy { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); vertical-align: middle; cursor: pointer; }
+.copy:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .primary, .secondary { height: 2.125rem; padding: 0 .875rem; border-radius: 8px; font: 500 13px var(--font-sans), sans-serif; cursor: pointer; }
 .primary { margin-top: 1rem; border: 0; background: var(--accent); color: var(--on-accent); }

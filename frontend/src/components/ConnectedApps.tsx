@@ -5,6 +5,43 @@ import type { OAuthGrant } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import styles from "./AccountView.module.css";
 
+/** The connector address with a copy button, which shows a tick for a moment once copied. */
+function ConnectorUrl() {
+  const url = `${window.location.origin}/api/mcp`;
+  const [result, setResult] = useState<"copied" | "failed" | null>(null);
+
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => setResult(null), 2000);
+    return () => clearTimeout(timer);
+  }, [result]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setResult("copied");
+    } catch {
+      setResult("failed");
+    }
+  };
+
+  return (
+    <>
+      <code className={styles.url}>{url}</code>
+      <button type="button" className={styles.copy} aria-label="Copy connector URL" title="Copy" onClick={() => void copy()}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {result === "copied"
+            ? <path d="M3 8.5l3.25 3.25L13 5" />
+            : <><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" /><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" /></>}
+        </svg>
+      </button>
+      <span role="status" className={result === "failed" ? undefined : styles.srOnly}>
+        {result === "copied" ? "Copied" : result === "failed" ? "Couldn’t copy " : ""}
+      </span>
+    </>
+  );
+}
+
 /** The MCP clients this account has approved. Supabase Auth owns the grants; disconnecting also ends the app's sessions. */
 export function ConnectedApps() {
   const [grants, setGrants] = useState<OAuthGrant[] | null>(null);
@@ -74,7 +111,7 @@ export function ConnectedApps() {
         ) : (
           <p className={styles.note}>
             No apps connected. To use your canvases from Claude or another MCP client, add{" "}
-            <code className={styles.url}>{window.location.origin}/api/mcp</code> as a connector.
+            <ConnectorUrl /> as a connector.
           </p>
         )
       ) : failed ? (
