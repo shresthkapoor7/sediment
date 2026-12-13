@@ -79,6 +79,10 @@ class FoldAuthorsTests(unittest.TestCase):
             restore = event(at=9, restoredFrom=time, present=["note:a"], texts={"note:a": "A"})
             self.assertEqual(self.via([*events, restore]), {"note:a": expected})
 
+    def test_a_version_from_before_the_log_has_no_known_authors(self):
+        events = [event("agent", at=5, texts={"note:a": "B"}), event(at=9, restoredFrom=1, present=["note:a"], texts={"note:a": "A"})]
+        self.assertEqual(self.via(events), {})
+
     def test_edits_from_before_signing_in_are_the_viewers(self):
         authors = fold_authors([event(actor="browser-id", actorKind="browser", added=["note:a"])], ME)
         self.assertTrue(authors["note:a"][0]["isYou"])

@@ -47,16 +47,14 @@ def _target(event: dict[str, Any], states: list[_State]) -> dict[str, Authors] |
     """The authors of the canvas a restore put back, or None when it doesn't say which one (or isn't in the log)."""
     time, to = event.get("restoredFrom"), event.get("to")
     if time is not None:
-        found = (state for state in reversed(states) if state.at <= time)
-    elif to and to.startswith("v:") and to[2:].isdigit():
-        version = int(to[2:])
         # Nothing logged by then: whatever was on the canvas has no known authors.
+        return next((state.authors for state in reversed(states) if state.at <= time), {})
+    if to and to.startswith("v:") and to[2:].isdigit():
+        version = int(to[2:])
         return next((state.authors for state in reversed(states) if state.version <= version), {})
-    elif to:
-        found = (state for state in reversed(states) if state.op_id == to)
-    else:
-        return None
-    return next((state.authors for state in found), None)
+    if to:
+        return next((state.authors for state in reversed(states) if state.op_id == to), None)
+    return None
 
 
 def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Authors]:
