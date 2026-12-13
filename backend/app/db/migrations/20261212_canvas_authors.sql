@@ -54,6 +54,7 @@ language sql stable security definer set search_path = public as $$
       select jsonb_agg(jsonb_build_object(
         'via', o.via, 'actorKind', o.actor_kind, 'actorId', o.actor_id,
         'actorName', coalesce(u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name'),
+        'actorAvatar', coalesce(u.raw_user_meta_data->>'avatar_url', u.raw_user_meta_data->>'picture'),
         'app', c.client_name,
         -- Apps pick their own name, so a brand mark goes by where the app's sign-in returns to.
         'isClaude', coalesce(c.redirect_uris ~ '^https://claude\.(ai|com)/[^, ]*$', false),

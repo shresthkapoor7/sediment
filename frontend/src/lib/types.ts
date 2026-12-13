@@ -436,6 +436,7 @@ export interface CanvasAuthor {
   via: "ui" | "agent" | "mcp";
   isYou: boolean;
   name?: string | null;
+  avatar?: string | null;
   app?: string | null;
   isClaude?: boolean;
 }

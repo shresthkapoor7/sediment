@@ -36,6 +36,7 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, dict
             # Browser edits were made before signing in, by the person who then claimed the canvas.
             "isYou": event.get("actorId") == viewer_id or event.get("actorKind") == "browser",
             "name": event.get("actorName"),
+            "avatar": event.get("actorAvatar"),
             "app": event.get("app"),
             "isClaude": bool(event.get("isClaude")),
         }

@@ -578,6 +578,7 @@ class CanvasAuthor(BaseModel):
     via: Literal["ui", "agent", "mcp"]
     isYou: bool
     name: Optional[str] = None
+    avatar: Optional[str] = None
     app: Optional[str] = None
     isClaude: bool = False
 
