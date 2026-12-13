@@ -13,8 +13,8 @@ function describe(author: CanvasAuthor): string {
   return person ? `${person}’s ${tool}` : tool;
 }
 
-/** Your own additions by hand carry no mark, so it points out the exceptions. */
-export const hasAuthorMark = (author?: CanvasAuthor): author is CanvasAuthor => !!author && !(author.via === "ui" && author.isYou);
+/** Someone who is not signed in has no name or picture to show for what they add by hand. */
+export const hasAuthorMark = (author?: CanvasAuthor): author is CanvasAuthor => !!author && !(author.via === "ui" && !author.name);
 
 /**
  * Who put an item on the canvas: the person's picture, with the agent or app that acted for them as a badge on its corner.

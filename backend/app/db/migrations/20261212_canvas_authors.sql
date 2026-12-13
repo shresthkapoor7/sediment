@@ -81,7 +81,8 @@ language sql stable security definer set search_path = public as $$
         end
       ) order by o.id)
       from canvas_operations o
-      left join auth.users u on o.actor_kind = 'account' and u.id::text = o.actor_id
+      -- Edits made before signing in belong to whoever claimed the canvas, its owner.
+      left join auth.users u on u.id::text = case o.actor_kind when 'account' then o.actor_id else p_user_id::text end
       left join auth.oauth_clients c on c.id::text = coalesce(o.client_id, case when o.via = 'mcp' then (
         -- Logged by a backend that did not record the app yet: certain only if the person had approved just one.
         select min(k.client_id::text) from auth.oauth_consents k
