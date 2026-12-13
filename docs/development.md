@@ -46,7 +46,9 @@ npm run dev
 
 ### Database
 
-Apply the migrations in `supabase/migrations` to your Supabase project, in order.
+Apply the migrations to your Supabase project: first everything in `supabase/migrations`, then everything in `backend/app/db/migrations`, each in filename order.
+
+When updating an existing installation, apply the new migrations before deploying the backend, and deploy the backend before the frontend. The backend calls database functions that the migrations add or change, so canvas saves fail without them.
 
 ## Environment variables
 
