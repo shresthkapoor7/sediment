@@ -451,6 +451,8 @@ export type CanvasAuthors = Record<string, CanvasAuthor[]>;
 /** One stretch of work on a canvas by one author; null for what was there before its history began. */
 export interface CanvasVersion {
   id: number;
+  /** The canvas version it holds; goes up while its author keeps working. */
+  version: number;
   startedAt: string;
   endedAt: string;
   /** The time of the version this one put back. */

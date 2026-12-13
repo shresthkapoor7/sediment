@@ -76,7 +76,7 @@ export function VersionHistory({ graphId, current, beforeLoad, onRestore, onClos
   const [highlighting, setHighlighting] = useState(true);
   const [shown, setShown] = useState<{ id: number; diff: CanvasDiff; data: TimelineData } | null>(null);
   const [step, setStep] = useState<{ index: number; nonce: number } | null>(null);
-  const loaded = useRef(new Map<number, Promise<TimelineData>>());
+  const loaded = useRef(new Map<string, Promise<TimelineData>>());
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -114,12 +114,13 @@ export function VersionHistory({ graphId, current, beforeLoad, onRestore, onClos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graphId, attempt]);
 
-  const load = useCallback((id: number) => {
-    let data = loaded.current.get(id);
+  const load = useCallback((version: CanvasVersion) => {
+    const key = `${version.id}:${version.version}`;
+    let data = loaded.current.get(key);
     if (!data) {
-      data = fetchCanvasVersionData(graphId, id).then(loadCanvasData);
-      data.catch(() => loaded.current.delete(id));
-      loaded.current.set(id, data);
+      data = fetchCanvasVersionData(graphId, version).then(loadCanvasData);
+      data.catch(() => loaded.current.delete(key));
+      loaded.current.set(key, data);
     }
     return data;
   }, [graphId]);
@@ -147,7 +148,7 @@ export function VersionHistory({ graphId, current, beforeLoad, onRestore, onClos
     let active = true;
     const before = versions[versions.indexOf(viewing[viewing.length - 1]) + 1];
     const steps = [...viewing].reverse();
-    Promise.all([before ? load(before.id) : null, ...steps.map((version) => load(version.id))])
+    Promise.all([before ? load(before) : null, ...steps.map(load)])
       .then(([base, ...datas]) => {
         if (!active) return;
         const states = datas as TimelineData[];

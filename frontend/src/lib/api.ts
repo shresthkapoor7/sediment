@@ -485,8 +485,8 @@ export async function fetchCanvasVersions(graphId: string): Promise<CanvasVersio
   return ((await response.json()) as { items: CanvasVersion[] }).items;
 }
 
-export async function fetchCanvasVersionData(graphId: string, versionId: number): Promise<TimelineData> {
-  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/versions/${versionId}`, { headers: identityHeaders() });
+export async function fetchCanvasVersionData(graphId: string, { id, version }: Pick<CanvasVersion, "id" | "version">): Promise<TimelineData> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/versions/${id}?version=${version}`, { headers: identityHeaders() });
   if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
   return ((await response.json()) as { data: TimelineData }).data;
 }

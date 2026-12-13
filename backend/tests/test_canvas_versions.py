@@ -19,13 +19,13 @@ class VersionRouteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_lists_who_made_each_version(self):
         rows = [
-            {"id": 3, "startedAt": AT, "endedAt": AT, "restoredFrom": AT, "via": "ui", "actorKind": "account", "actorId": ME, "actorName": "Ada"},
-            {"id": 2, "startedAt": AT, "endedAt": AT, "via": "mcp", "actorKind": "account", "actorId": ME, "app": "Claude", "isClaude": True},
-            {"id": 1, "startedAt": AT, "endedAt": AT, "via": None, "actorKind": None, "actorId": None},
+            {"id": 3, "version": 30, "startedAt": AT, "endedAt": AT, "restoredFrom": AT, "via": "ui", "actorKind": "account", "actorId": ME, "actorName": "Ada"},
+            {"id": 2, "version": 20, "startedAt": AT, "endedAt": AT, "via": "mcp", "actorKind": "account", "actorId": ME, "app": "Claude", "isClaude": True},
+            {"id": 1, "version": 10, "startedAt": AT, "endedAt": AT, "via": None, "actorKind": None, "actorId": None},
         ]
         with self.db(rows):
             items = (await persistence.list_graph_versions(GRAPH, userId=ME)).items
-        self.assertEqual([item.id for item in items], [3, 2, 1])
+        self.assertEqual([(item.id, item.version) for item in items], [(3, 30), (2, 20), (1, 10)])
         self.assertEqual((items[0].restoredFrom, items[0].author.name, items[0].author.isYou), (AT, "Ada", True))
         self.assertTrue(items[1].author.isClaude)
         self.assertIsNone(items[2].author)

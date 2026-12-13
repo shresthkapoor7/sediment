@@ -603,6 +603,7 @@ class CanvasAuthorsResponse(BaseModel):
 class CanvasVersion(BaseModel):
     """One stretch of work by one author. `author` is null for what was there before the history began."""
     id: int
+    version: int  # the canvas version it holds; goes up while its author keeps working
     startedAt: str
     endedAt: str
     restoredFrom: Optional[str] = None
