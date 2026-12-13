@@ -40,7 +40,7 @@ import { LandingDemo } from "@/components/LandingDemo";
 import { upgradeLegacyTimelineNoteLayout } from "@/lib/note-layout";
 import { applyTimelineGraphAction } from "@/lib/timeline-actions";
 import { useAuth } from "@/components/AuthProvider";
-import { applyCanvasOp, applyCanvasOps, changesItems, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
+import { applyCanvasOp, applyCanvasOps, changesAuthors, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
 import {
   CanvasAuthors,
@@ -287,7 +287,7 @@ export default function Home() {
         pendingOpsRef.current = pendingOpsRef.current.slice(batch.length);
         const expected = graphVersionRef.current + (result.changed ? 1 : 0);
         graphVersionRef.current = result.version;
-        if (result.version !== expected || batch.some((entry) => changesItems(entry.op))) setAuthorsRevision((n) => n + 1);
+        if (result.version !== expected || batch.some((entry) => changesAuthors(entry.op))) setAuthorsRevision((n) => n + 1);
         // Someone else changed the canvas (also when our ops turned out to be no-ops against their state):
         // adopt the server's canvas and re-apply what is still queued.
         if (result.version !== expected) {

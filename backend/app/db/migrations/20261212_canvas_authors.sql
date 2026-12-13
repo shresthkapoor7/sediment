@@ -46,7 +46,8 @@ revoke all on function public.commit_canvas_ops(uuid, uuid, integer, jsonb, json
 grant execute on function public.commit_canvas_ops(uuid, uuid, integer, jsonb, jsonb, text, text, text, uuid, text) to service_role;
 
 -- Every operation that adds or removes items, oldest first, reduced to item keys ("paper:W1", "note:<id>").
--- `present` is set for undo/redo, which puts back a whole canvas. Null when the canvas isn't the caller's.
+-- `present` is set for undo/redo, which puts back a whole canvas. `texts` holds a hash of each note text the operation
+-- wrote (or put back), so a note can be credited to whoever wrote what it says now. Null when the canvas isn't the caller's.
 create or replace function public.canvas_author_events(p_graph_id uuid, p_user_id uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when exists (select 1 from graphs where id = p_graph_id and user_id = p_user_id and deleted_at is null) then
@@ -78,9 +79,28 @@ language sql stable security definer set search_path = public as $$
         'present', case when o.op->>'type' = 'restore' then
           coalesce((select jsonb_agg('paper:' || (n.value->'paper'->>'openalexId')) from jsonb_each(o.op->'data'->'nodes') n), '[]'::jsonb)
           || coalesce((select jsonb_agg('note:' || k) from jsonb_object_keys(coalesce(o.op->'data'->'notes', '{}'::jsonb)) k), '[]'::jsonb)
+        end,
+        'texts', case o.op->>'type'
+          when 'add_note' then jsonb_build_object('note:' || (o.op->'note'->>'id'), md5(coalesce(o.op->'note'->>'text', '')))
+          when 'add_notes' then (select jsonb_object_agg('note:' || (n->>'id'), md5(coalesce(n->>'text', '')))
+            from jsonb_array_elements(o.op->'notes') n where n->>'id' is not null)
+          when 'update_note' then jsonb_build_object('note:' || (o.op->>'noteId'), md5(coalesce(o.op->'patch'->>'text', '')))
+          when 'note_changes' then (select jsonb_object_agg('note:' || w.id, md5(w.body)) from (
+              select n->>'id' id, coalesce(n->>'text', '') body
+              from jsonb_array_elements(o.op->'changes') ch, jsonb_array_elements(ch->'createdNotes') n
+              union all
+              select n->>'noteId', coalesce(n->'patch'->>'text', '')
+              from jsonb_array_elements(o.op->'changes') ch, jsonb_array_elements(ch->'updatedNotes') n where n->'patch' ? 'text'
+            ) w where w.id is not null)
+          when 'restore' then (select jsonb_object_agg('note:' || n.key, md5(coalesce(n.value->>'text', '')))
+            from jsonb_each(coalesce(o.op->'data'->'notes', '{}'::jsonb)) n)
         end
       ) order by o.id)
-      from canvas_operations o
+      from (
+        -- Typing logs one operation per keystroke; the last one of each save has the text that was kept.
+        select *, row_number() over (partition by version, op->>'type', op->>'noteId', op->'patch' ? 'text' order by id desc) as from_last
+        from canvas_operations where graph_id = p_graph_id
+      ) o
       -- Edits made before signing in belong to whoever claimed the canvas, its owner.
       left join auth.users u on u.id::text = case o.actor_kind when 'account' then o.actor_id else p_user_id::text end
       left join auth.oauth_clients c on c.id::text = coalesce(o.client_id, case when o.via = 'mcp' then (
@@ -88,8 +108,9 @@ language sql stable security definer set search_path = public as $$
         select min(k.client_id::text) from auth.oauth_consents k
         where k.user_id::text = o.actor_id and k.granted_at <= o.created_at having count(distinct k.client_id) = 1
       ) end)
-      where o.graph_id = p_graph_id and o.op->>'type' in
+      where o.op->>'type' in
         ('add_paper', 'add_note', 'add_notes', 'lineage_changes', 'note_changes', 'delete_node', 'delete_note', 'restore')
+        or (o.op->>'type' = 'update_note' and o.op->'patch' ? 'text' and o.from_last = 1)
     ), '[]'::jsonb)
   end;
 $$;

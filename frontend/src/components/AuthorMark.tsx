@@ -24,7 +24,7 @@ export function AuthorMark({ author }: { author?: CanvasAuthor }) {
   if (!hasAuthorMark(author)) return null;
   const label = describe(author);
   return (
-    <span className={styles.mark} role="img" aria-label={`Added by ${label}`}>
+    <span className={styles.mark} role="img" aria-label={`By ${label}`}>
       <span className={styles.label} aria-hidden="true">{label}</span>
       <span className={styles.picture} aria-hidden="true">
         {author.avatar

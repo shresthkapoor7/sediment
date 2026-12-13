@@ -86,8 +86,8 @@ export function isCanvasOp(value: unknown): value is CanvasOp {
 const ITEM_OPS = new Set<CanvasOp["type"]>([
   "add_paper", "add_note", "add_notes", "lineage_changes", "note_changes", "delete_node", "delete_note", "restore",
 ]);
-/** Whether the op can add or remove papers or notes, as opposed to moving or editing them. */
-export const changesItems = (op: CanvasOp) => ITEM_OPS.has(op.type);
+/** Whether the op can change who an item is credited to: adding, removing or rewriting, not moving or recolouring. */
+export const changesAuthors = (op: CanvasOp) => ITEM_OPS.has(op.type) || (op.type === "update_note" && op.patch.text !== undefined);
 
 const openalexOf = (data: TimelineData, nodeId: number | null | undefined) =>
   nodeId == null ? undefined : data.nodes[nodeId]?.paper.openalexId;

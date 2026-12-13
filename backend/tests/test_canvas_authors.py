@@ -39,6 +39,16 @@ class FoldAuthorsTests(unittest.TestCase):
         authors = fold_authors([event("mcp", added=["note:a"]), event("mcp", actor="other", added=["note:b"])], ME)
         self.assertEqual((authors["note:a"]["isYou"], authors["note:b"]["isYou"]), (True, False))
 
+    def test_rewriting_a_note_makes_it_the_rewriters(self):
+        events = [event(added=["note:a"], texts={"note:a": "empty"}), event(texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"})]
+        self.assertEqual(self.via(events), {"note:a": "agent"})
+
+    def test_undoing_a_rewrite_gives_the_note_back(self):
+        events = [event(added=["note:a"], texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"}),
+                  event(present=["note:a"], texts={"note:a": "mine"})]
+        self.assertEqual(self.via(events), {"note:a": "ui"})
+        self.assertEqual(self.via(events + [event(present=["note:a"], texts={"note:a": "better"})]), {"note:a": "agent"})
+
     def test_edits_from_before_signing_in_are_the_viewers(self):
         authors = fold_authors([event(actor="browser-id", actorKind="browser", added=["note:a"])], ME)
         self.assertTrue(authors["note:a"]["isYou"])
