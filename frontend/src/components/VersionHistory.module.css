@@ -1,4 +1,4 @@
-.root { position: fixed; inset: 0; z-index: 300; display: grid; grid-template: 3.25rem minmax(0, 1fr) / minmax(0, 1fr) 18.5rem; background: var(--bg-secondary); color: var(--text-primary); font-family: var(--font-sans), sans-serif; outline: none; }
+.root { position: fixed; inset: 0; z-index: 300; display: grid; grid-template: 3rem minmax(0, 1fr) / minmax(0, 1fr) 18.5rem; background: var(--bg-primary); color: var(--text-primary); font-family: var(--font-sans), sans-serif; outline: none; }
 .bar button, .panel button, .failed button { cursor: pointer; font-family: inherit; }
 .bar button:disabled { cursor: default; opacity: .45; }
 .bar button:focus-visible, .panel button:focus-visible, .failed button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -13,7 +13,8 @@
 .canvas { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .failed { position: absolute; top: 1rem; left: 50%; z-index: 20; display: flex; gap: .75rem; margin: 0; padding: .5rem .875rem; transform: translateX(-50%); border-radius: .625rem; background: var(--bg-tertiary); font-size: .8125rem; white-space: nowrap; }
 .failed button { padding: 0; border: 0; background: none; color: var(--accent); font-size: inherit; font-weight: 550; }
-.panel { display: flex; flex-direction: column; min-height: 0; }
+/* Same surfaces as the canvas page: the bar blends into the canvas, the side panel matches the agent's. */
+.panel { display: flex; flex-direction: column; min-height: 0; background: var(--bg-secondary); }
 .panel h2 { margin: 0; padding: 1rem 1rem .5rem; font-size: 1rem; font-weight: 550; }
 .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 .5rem .75rem; }
 .list h3 { margin: 0; padding: .75rem .5rem .375rem; color: var(--text-tertiary); font-size: .75rem; font-weight: 550; }
@@ -35,6 +36,6 @@
 .toggle input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); }
 .toast { position: fixed; bottom: 1.5rem; left: 1.5rem; z-index: 310; padding: .75rem 1rem; border-radius: .5rem; background: var(--text-primary); color: var(--bg-primary); font: 500 .8125rem/1.4 var(--font-sans), sans-serif; }
 @media (max-width: 40rem) {
-  .root { grid-template: 3.25rem minmax(0, 1fr) 42dvh / minmax(0, 1fr); }
+  .root { grid-template: 3rem minmax(0, 1fr) 42dvh / minmax(0, 1fr); }
   .edits span { display: none; }
 }
