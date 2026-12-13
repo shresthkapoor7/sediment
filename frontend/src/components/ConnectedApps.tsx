@@ -79,7 +79,7 @@ export function ConnectedApps() {
         )
       ) : failed ? (
         <div className={styles.retry}>
-          <p className={styles.note}>Couldn&apos;t load connected apps.</p>
+          <p className={styles.note} role="alert">Couldn&apos;t load connected apps.</p>
           <button type="button" className={styles.secondary} onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Try again</button>
         </div>
       ) : <p className={styles.note}>Loading…</p>}
