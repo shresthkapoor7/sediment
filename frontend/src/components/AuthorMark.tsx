@@ -31,9 +31,9 @@ export function AuthorMark({ author }: { author?: CanvasAuthor }) {
           // eslint-disable-next-line @next/next/no-img-element
           ? <img className={styles.person} src={author.avatar} alt="" referrerPolicy="no-referrer" draggable={false} />
           : <span className={styles.person}>{initial(author.name || author.app || "S")}</span>}
-        {author.via !== "ui" && (
+        {(author.via === "agent" || (author.via === "mcp" && author.app)) && (
           <span className={styles.badge}>
-            {author.via === "agent" ? <LogoMark width="12" height="12" strokeWidth="22" /> : author.isClaude ? <ClaudeMark className={styles.claude} width="12" height="12" /> : <span className={styles.app}>{initial(author.app || "?")}</span>}
+            {author.via === "agent" ? <LogoMark width="12" height="12" strokeWidth="22" /> : author.isClaude ? <ClaudeMark className={styles.claude} width="12" height="12" /> : <span className={styles.app}>{initial(author.app ?? "")}</span>}
           </span>
         )}
       </span>

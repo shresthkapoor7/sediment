@@ -1453,7 +1453,7 @@ export function TimelineCanvas({
   );
 
   const handleResizeNote = useCallback(
-    (noteId: string, width: number, height: number) => {
+    (noteId: string, width: number, height: number, fixedHeight: boolean) => {
       if (readOnly) return;
       onGraphAction?.({
         type: "update_note",
@@ -1461,6 +1461,7 @@ export function TimelineCanvas({
         patch: {
           width: Math.round(width),
           height: Math.round(height),
+          fixedHeight,
           updatedAt: new Date().toISOString(),
         },
       });

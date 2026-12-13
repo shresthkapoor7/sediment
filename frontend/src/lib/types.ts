@@ -64,6 +64,8 @@ export interface TimelineNote {
   y: number;
   width?: number;
   height?: number;
+  /** The researcher dragged the height; otherwise a text note is as tall as its text. */
+  fixedHeight?: boolean;
   color?: "paper" | "amber" | "blue" | "green" | "rose";
   specialNote?: SpecialNoteFile;
   createdAt?: string;

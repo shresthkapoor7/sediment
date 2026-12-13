@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { CanvasAuthor, SpecialNoteFile, TimelineNote } from "@/lib/types";
-import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MAX_HEIGHT, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
+import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MAX_HEIGHT, TIMELINE_NOTE_MIN_HEIGHT, TIMELINE_NOTE_RESIZE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
 import { AuthorMark, hasAuthorMark } from "./AuthorMark";
 import { MarkdownContent } from "./MarkdownContent";
 import bar from "./TimelineNode.module.css";
@@ -23,7 +23,8 @@ interface TimelineNoteCardProps {
   getZoom?: () => number;
   /** Reports the height a text note actually takes up, so links and the minimap line up with it. */
   onMeasure?: (noteId: string, height: number) => void;
-  onResize?: (noteId: string, width: number, height: number) => void;
+  /** `fixedHeight` is false while a text note should keep fitting its text. */
+  onResize?: (noteId: string, width: number, height: number, fixedHeight: boolean) => void;
   onTextChange?: (noteId: string, text: string) => void;
   onKindChange?: (noteId: string, kind: TimelineNote["kind"]) => void;
   onColorChange?: (noteId: string, color: TimelineNote["color"]) => void;
@@ -61,21 +62,22 @@ export function TimelineNoteCard({
   const specialNote = isSpecialNote(note);
   const width = note.width ?? TIMELINE_NOTE_DEFAULT_WIDTH;
   const height = note.height ?? (specialNote ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT);
-  // Text notes are as tall as their text; files keep the size they were given.
-  const fitsText = !specialNote;
+  // Text notes are as tall as their text until their height is dragged; files keep the size they were given.
+  const fitsText = !specialNote && !note.fixedHeight;
+  const minHeight = specialNote ? SPECIAL_NOTE_MIN_HEIGHT : note.fixedHeight ? TIMELINE_NOTE_RESIZE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT;
   const cardHeight = fitsText ? "auto" : height;
   const colorStyle = noteColorStyle(note.color);
   const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const card = cardRef.current;
-    if (!card || !onMeasure || !fitsText) return;
+    if (!card || !onMeasure || specialNote) return;
     // offsetHeight ignores the canvas zoom, so this is in canvas units.
     const observer = new ResizeObserver(() => onMeasure(note.id, card.offsetHeight));
     observer.observe(card);
     return () => observer.disconnect();
-  }, [fitsText, note.id, onMeasure]);
+  }, [note.id, onMeasure, specialNote]);
   const dragStartRef = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number } | null>(null);
-  const resizeStartRef = useRef<{ pointerId: number; clientX: number; clientY: number; width: number; height: number } | null>(null);
+  const resizeStartRef = useRef<{ pointerId: number; clientX: number; clientY: number; width: number; height: number; heightMoved: boolean } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [kindMenuOpen, setKindMenuOpen] = useState(false);
@@ -165,12 +167,13 @@ export function TimelineNoteCard({
         clientX: event.clientX,
         clientY: event.clientY,
         width,
-        height,
+        height: cardRef.current?.offsetHeight ?? height,
+        heightMoved: specialNote || !!note.fixedHeight,
       };
       setIsResizing(true);
       event.currentTarget.setPointerCapture(event.pointerId);
     },
-    [height, readOnly, width],
+    [height, note.fixedHeight, readOnly, specialNote, width],
   );
 
   const handleResizePointerMove = useCallback(
@@ -181,9 +184,12 @@ export function TimelineNoteCard({
       event.stopPropagation();
       const zoom = getZoom?.() || 1;
       const nextWidth = Math.max(180, start.width + (event.clientX - start.clientX) / zoom);
-      const minHeight = specialNote ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT;
-      const nextHeight = Math.max(minHeight, start.height + (event.clientY - start.clientY) / zoom);
-      onResize?.(note.id, nextWidth, nextHeight);
+      // A mostly sideways drag only changes the width; the height becomes the researcher's once they clearly move it.
+      if (Math.abs(event.clientY - start.clientY) > 6) start.heightMoved = true;
+      const nextHeight = start.heightMoved
+        ? Math.max(specialNote ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_RESIZE_MIN_HEIGHT, start.height + (event.clientY - start.clientY) / zoom)
+        : start.height;
+      onResize?.(note.id, nextWidth, nextHeight, !specialNote && start.heightMoved);
     },
     [getZoom, note.id, onResize, readOnly, specialNote],
   );
@@ -218,7 +224,7 @@ export function TimelineNoteCard({
         top: note.y,
         width,
         height: cardHeight,
-        minHeight: readOnly ? undefined : TIMELINE_NOTE_MIN_HEIGHT,
+        minHeight: readOnly ? undefined : minHeight,
         cursor: readOnly ? "default" : isDragging ? "grabbing" : "grab",
         touchAction: "none",
         zIndex: 4,
@@ -229,7 +235,7 @@ export function TimelineNoteCard({
           position: "relative",
           height: cardHeight,
           maxHeight: fitsText ? TIMELINE_NOTE_MAX_HEIGHT : undefined,
-          minHeight: readOnly ? undefined : TIMELINE_NOTE_MIN_HEIGHT,
+          minHeight: readOnly ? undefined : minHeight,
           borderRadius: "0.25rem 0.25rem 0.25rem 0.875rem",
           background: colorStyle.background,
           boxShadow: isDragging ? "0.25rem 0.375rem 0 rgba(0,0,0,0.22)" : "none",
@@ -436,7 +442,8 @@ export function TimelineNoteCard({
             data-note-control="true"
             type="button"
             aria-label="Resize note"
-            title="Resize note"
+            title={note.fixedHeight ? "Drag to resize, double-click to fit the text" : "Drag to resize"}
+            onDoubleClick={() => { if (note.fixedHeight) onResize?.(note.id, width, height, false); }}
             onPointerDown={handleResizePointerDown}
             onPointerMove={handleResizePointerMove}
             onPointerUp={finishResize}
@@ -451,7 +458,7 @@ export function TimelineNoteCard({
               height: "0.875rem",
               border: "none",
               background: "transparent",
-              cursor: fitsText ? "ew-resize" : "nwse-resize",
+              cursor: "nwse-resize",
               opacity: showControls ? 1 : 0,
               transition: "opacity 0.12s",
               padding: 0,

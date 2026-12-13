@@ -82,7 +82,11 @@ language sql stable security definer set search_path = public as $$
       ) order by o.id)
       from canvas_operations o
       left join auth.users u on o.actor_kind = 'account' and u.id::text = o.actor_id
-      left join auth.oauth_clients c on c.id::text = o.client_id
+      left join auth.oauth_clients c on c.id::text = coalesce(o.client_id, case when o.via = 'mcp' then (
+        -- Logged by a backend that did not record the app yet: certain only if the person had approved just one.
+        select min(k.client_id::text) from auth.oauth_consents k
+        where k.user_id::text = o.actor_id and k.granted_at <= o.created_at having count(distinct k.client_id) = 1
+      ) end)
       where o.graph_id = p_graph_id and o.op->>'type' in
         ('add_paper', 'add_note', 'add_notes', 'lineage_changes', 'note_changes', 'delete_node', 'delete_note', 'restore')
     ), '[]'::jsonb)
