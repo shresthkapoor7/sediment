@@ -584,8 +584,9 @@ class CanvasAuthor(BaseModel):
 
 
 class CanvasAuthorsResponse(BaseModel):
-    # Keyed "paper:<openalexId>" or "note:<id>". Items older than the operation log are absent.
-    items: dict[str, CanvasAuthor]
+    # Everyone who worked on each item, first to last. Keyed "paper:<openalexId>" or "note:<id>"; items older than
+    # the operation log are absent.
+    items: dict[str, list[CanvasAuthor]]
 
 
 class GraphListItem(BaseModel):

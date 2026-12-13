@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { CanvasAuthor, SpecialNoteFile, TimelineNote } from "@/lib/types";
 import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MAX_HEIGHT, TIMELINE_NOTE_MIN_HEIGHT, TIMELINE_NOTE_RESIZE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
-import { AuthorMark, hasAuthorMark } from "./AuthorMark";
+import { AuthorMarks, hasAuthorMarks } from "./AuthorMarks";
 import { MarkdownContent } from "./MarkdownContent";
 import bar from "./TimelineNode.module.css";
 import styles from "./TimelineNote.module.css";
 
 interface TimelineNoteCardProps {
   note: TimelineNote;
-  addedBy?: CanvasAuthor;
+  authors?: CanvasAuthor[];
   connectedNodeCount: number;
   activeNodeId?: number | null;
   isConnectedToActiveNode?: boolean;
@@ -39,7 +39,7 @@ interface TimelineNoteCardProps {
 
 export function TimelineNoteCard({
   note,
-  addedBy,
+  authors,
   connectedNodeCount,
   activeNodeId,
   isConnectedToActiveNode = false,
@@ -435,7 +435,7 @@ export function TimelineNoteCard({
           </button>
         )}
 
-        {hasAuthorMark(addedBy) && <div className={styles.foot}><AuthorMark author={addedBy} /></div>}
+        {hasAuthorMarks(authors) && <div className={styles.foot}><AuthorMarks authors={authors} /></div>}
 
         {!readOnly && (
           <button

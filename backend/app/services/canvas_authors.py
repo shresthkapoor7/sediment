@@ -11,17 +11,23 @@ def item_key(key: str) -> str:
     return f"paper:{value.rsplit('/', 1)[-1].upper()}" if kind == "paper" else key
 
 
-def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, dict[str, Any]]:
-    """Replays the events from `canvas_author_events` into `{item key: author}`.
+Authors = list[dict[str, Any]]
 
-    Whoever added an item keeps it until it is removed and added again, except that rewriting a note's text makes it
-    the rewriter's (moving or recolouring does not). Undo and redo are not authorship: what they bring back still
-    belongs to whoever added or wrote it.
+
+def _joined(authors: Authors, author: dict[str, Any]) -> Authors:
+    return authors if author in authors else [*authors, author]
+
+
+def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Authors]:
+    """Replays the events from `canvas_author_events` into `{item key: everyone who worked on it, first to last}`.
+
+    Working on an item means adding it or writing a note's text; moving or recolouring does not count. Removing an item
+    and adding it again starts over. Undo and redo are not work: what they bring back has the authors it had then.
     """
-    current: dict[str, dict[str, Any]] = {}
-    removed: dict[str, dict[str, Any]] = {}
-    # (note key, hash of its text) -> who wrote that text.
-    written: dict[tuple[str, str], dict[str, Any]] = {}
+    current: dict[str, Authors] = {}
+    removed: dict[str, Authors] = {}
+    # (note key, hash of its text) -> its authors when it said that.
+    written: dict[tuple[str, str], Authors] = {}
 
     for event in events:
         texts = event.get("texts") or {}
@@ -32,12 +38,12 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, dict
             for key in [key for key in removed if key in present]:
                 current[key] = removed.pop(key)
             for key, text in texts.items():
-                if author := written.get((key, text)):
-                    current[key] = author
+                if (key, text) in written:
+                    current[key] = written[(key, text)]
             continue
         for key in event.get("removed") or []:
-            if key and (author := current.pop(item_key(key), None)):
-                removed[item_key(key)] = author
+            if key and (authors := current.pop(item_key(key), None)):
+                removed[item_key(key)] = authors
         author = {
             "via": event["via"],
             # Browser edits were made before signing in, by the person who then claimed the canvas.
@@ -48,15 +54,13 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, dict
             "isClaude": bool(event.get("isClaude")),
         }
         added = {item_key(key) for key in event.get("added") or [] if key}
-        for key in added:
-            if key in current:
-                continue
-            current[key] = author
+        for key in added - current.keys():
+            current[key] = [author]
             removed.pop(key, None)
             if key in texts:
-                written.setdefault((key, texts[key]), author)
+                written[(key, texts[key])] = current[key]
         for key, text in texts.items():
             if key not in added:
-                current[key] = author
-                written.setdefault((key, text), author)
+                current[key] = _joined(current.get(key, []), author)
+                written[(key, text)] = current[key]
     return current

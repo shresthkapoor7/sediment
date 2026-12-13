@@ -72,7 +72,7 @@ function capNodeMessages(messages: ChatMessage[]): ChatMessage[] {
 
 interface TimelineCanvasProps {
   data: TimelineData;
-  /** Who added each paper and note; items without an entry show no mark. */
+  /** Who worked on each paper and note; items without an entry show no mark. */
   authors?: CanvasAuthors;
   onGraphAction?: (action: TimelineGraphAction) => void;
   /** Undo and redo for the canvas; omitted where the canvas cannot be edited. */
@@ -1883,7 +1883,7 @@ export function TimelineCanvas({
             type="button"
             className="hide-mobile"
             onClick={toggleAuthorMarks}
-            title={authorMarksEnabled ? "Hide who added what" : "Show who added what"}
+            title={authorMarksEnabled ? "Hide who worked on what" : "Show who worked on what"}
             aria-pressed={authorMarksEnabled}
             style={{
               display: "flex",
@@ -2102,7 +2102,7 @@ export function TimelineCanvas({
             <TimelineNodeCard
               key={node.id}
               node={node}
-              addedBy={shownAuthors?.[`paper:${node.paper.openalexId}`]}
+              authors={shownAuthors?.[`paper:${node.paper.openalexId}`]}
               index={i}
               onClick={handleNodeClick}
               groups={groupLabels}
@@ -2133,7 +2133,7 @@ export function TimelineCanvas({
                 <TimelineNoteCard
                   key={note.id}
                   note={note}
-                  addedBy={shownAuthors?.[`note:${note.id}`]}
+                  authors={shownAuthors?.[`note:${note.id}`]}
                   connectedNodeCount={noteConnectionCounts.get(note.id) ?? 0}
                   activeNodeId={activeNodeId}
                   isConnectedToActiveNode={noteIdsConnectedToActiveNode.has(note.id)}

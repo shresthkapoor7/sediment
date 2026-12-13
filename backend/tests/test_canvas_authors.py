@@ -16,7 +16,7 @@ def event(via="ui", actor=ME, **keys):
 
 class FoldAuthorsTests(unittest.TestCase):
     def via(self, events):
-        return {key: author["via"] for key, author in fold_authors(events, ME).items()}
+        return {key: "+".join(author["via"] for author in authors) for key, authors in fold_authors(events, ME).items()}
 
     def test_first_adder_keeps_an_item_added_twice(self):
         self.assertEqual(self.via([event("mcp", added=["paper:W1"]), event("ui", added=["paper:W1"])]), {"paper:W1": "mcp"})
@@ -37,21 +37,21 @@ class FoldAuthorsTests(unittest.TestCase):
 
     def test_says_whether_it_was_the_viewer(self):
         authors = fold_authors([event("mcp", added=["note:a"]), event("mcp", actor="other", added=["note:b"])], ME)
-        self.assertEqual((authors["note:a"]["isYou"], authors["note:b"]["isYou"]), (True, False))
+        self.assertEqual((authors["note:a"][0]["isYou"], authors["note:b"][0]["isYou"]), (True, False))
 
-    def test_rewriting_a_note_makes_it_the_rewriters(self):
-        events = [event(added=["note:a"], texts={"note:a": "empty"}), event(texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"})]
-        self.assertEqual(self.via(events), {"note:a": "agent"})
+    def test_a_note_lists_everyone_who_wrote_it_once(self):
+        events = [event(added=["note:a"], texts={"note:a": "empty"}), event(texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"}), event(texts={"note:a": "best"})]
+        self.assertEqual(self.via(events), {"note:a": "ui+agent"})
 
     def test_undoing_a_rewrite_gives_the_note_back(self):
         events = [event(added=["note:a"], texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"}),
                   event(present=["note:a"], texts={"note:a": "mine"})]
         self.assertEqual(self.via(events), {"note:a": "ui"})
-        self.assertEqual(self.via(events + [event(present=["note:a"], texts={"note:a": "better"})]), {"note:a": "agent"})
+        self.assertEqual(self.via(events + [event(present=["note:a"], texts={"note:a": "better"})]), {"note:a": "ui+agent"})
 
     def test_edits_from_before_signing_in_are_the_viewers(self):
         authors = fold_authors([event(actor="browser-id", actorKind="browser", added=["note:a"])], ME)
-        self.assertTrue(authors["note:a"]["isYou"])
+        self.assertTrue(authors["note:a"][0]["isYou"])
 
 
 class AuthorsRouteTests(unittest.IsolatedAsyncioTestCase):

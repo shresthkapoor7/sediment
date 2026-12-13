@@ -443,8 +443,8 @@ export interface CanvasAuthor {
   isClaude?: boolean;
 }
 
-/** Keyed "paper:<openalexId>" or "note:<id>". */
-export type CanvasAuthors = Record<string, CanvasAuthor>;
+/** Everyone who worked on each item, first to last. Keyed "paper:<openalexId>" or "note:<id>". */
+export type CanvasAuthors = Record<string, CanvasAuthor[]>;
 
 export interface SavedGraphListItem {
   id: string;

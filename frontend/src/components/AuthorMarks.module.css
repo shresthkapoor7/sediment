@@ -1,6 +1,7 @@
-.mark { display: inline-flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; color: var(--text-secondary); }
-.label { display: none; font: 500 11px/16px var(--font-sans), sans-serif; white-space: nowrap; }
-.mark:hover .label { display: inline; }
+.marks { display: inline-flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; color: var(--text-secondary); }
+.label { display: none; max-width: 11.5rem; overflow: hidden; text-overflow: ellipsis; font: 500 11px/16px var(--font-sans), sans-serif; white-space: nowrap; }
+.marks:hover .label { display: block; }
+.more { font: 500 11px/16px var(--font-sans), sans-serif; }
 .picture { position: relative; width: 22px; height: 22px; flex-shrink: 0; }
 .person { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--border-hover); color: var(--text-primary); font: 600 10px/1 var(--font-sans), sans-serif; }
 /* Sits on the picture's bottom-right quarter. */
