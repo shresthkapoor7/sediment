@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { OAuthGrant } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import styles from "./AccountView.module.css";
@@ -39,6 +39,73 @@ function ConnectorUrl() {
         {result === "copied" ? "Copied" : result === "failed" ? "Couldn’t copy" : ""}
       </span>
     </div>
+  );
+}
+
+/** How to add the connector in each app. ChatGPT and Gemini are empty until their steps are written. */
+const GUIDES: { id: string; name: string; steps: ReactNode[] }[] = [
+  {
+    id: "claude",
+    name: "Claude",
+    steps: [
+      <>In Claude, open <b>Settings</b>, then <b>Plugins</b>.</>,
+      <>Click <b>Find and add more plugins</b> at the bottom of the list.</>,
+      <>Click <b>Add</b> at the top right, then <b>Add custom connector</b>.</>,
+      <>Paste the URL above into <b>Server URL</b> and click <b>Continue</b>.</>,
+      <>Leave the detected settings as they are and click <b>Add</b>.</>,
+      <>When Sediment opens, sign in if asked and click <b>Allow</b>.</>,
+    ],
+  },
+  { id: "chatgpt", name: "ChatGPT", steps: [] },
+  { id: "gemini", name: "Gemini", steps: [] },
+];
+
+function ConnectGuide() {
+  const [selected, setSelected] = useState(0);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const guide = GUIDES[selected];
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const last = GUIDES.length - 1;
+    const next = event.key === "ArrowRight" ? (selected === last ? 0 : selected + 1)
+      : event.key === "ArrowLeft" ? (selected === 0 ? last : selected - 1)
+      : event.key === "Home" ? 0
+      : event.key === "End" ? last
+      : null;
+    if (next === null) return;
+    event.preventDefault();
+    setSelected(next);
+    tabs.current[next]?.focus();
+  };
+
+  return (
+    <>
+      <div className={styles.tabs} role="tablist" aria-label="How to connect" onKeyDown={onKeyDown}>
+        {GUIDES.map((item, index) => (
+          <button
+            key={item.id}
+            ref={(element) => { tabs.current[index] = element; }}
+            type="button"
+            role="tab"
+            id={`connect-tab-${item.id}`}
+            aria-selected={index === selected}
+            aria-controls="connect-panel"
+            tabIndex={index === selected ? 0 : -1}
+            className={styles.tab}
+            onClick={() => setSelected(index)}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <div id="connect-panel" role="tabpanel" aria-labelledby={`connect-tab-${guide.id}`}>
+        {guide.steps.length > 0 && (
+          <ol className={styles.steps}>
+            {guide.steps.map((step, index) => <li key={index}>{step}</li>)}
+          </ol>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -114,6 +181,7 @@ export function ConnectedApps() {
               No apps connected. To use your canvases from Claude or another MCP client, add this URL as a connector.
             </p>
             <ConnectorUrl />
+            <ConnectGuide />
           </>
         )
       ) : failed ? (
