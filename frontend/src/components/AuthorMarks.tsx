@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CanvasAuthor } from "@/lib/types";
 import { ClaudeMark } from "./ClaudeMark";
 import { LogoMark } from "./LogoMark";
@@ -21,10 +21,15 @@ export const hasAuthorMarks = (authors?: CanvasAuthor[]) => shown(authors).lengt
 
 /**
  * Everyone who worked on an item: each person's picture, with the agent or app that acted for them as a badge on its
- * corner. Several overlap until clicked, which spreads them out. Hovering spells them out.
+ * corner. Several overlap; a click spreads them out for a second. Hovering spells them out.
  */
 export function AuthorMarks({ authors }: { authors?: CanvasAuthor[] }) {
   const [spread, setSpread] = useState(false);
+  useEffect(() => {
+    if (!spread) return;
+    const timer = window.setTimeout(() => setSpread(false), 1000);
+    return () => window.clearTimeout(timer);
+  }, [spread]);
   const list = shown(authors);
   if (!list.length) return null;
   const label = list.map(describeAuthor).join(", ");
