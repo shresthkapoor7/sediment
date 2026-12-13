@@ -72,6 +72,7 @@ export function applyTimelineGraphAction(
     if (!action.dx && !action.dy) return data;
     return {
       ...data,
+      boardShift: { x: (data.boardShift?.x ?? 0) + action.dx, y: (data.boardShift?.y ?? 0) + action.dy },
       nodes: Object.fromEntries(Object.entries(data.nodes).map(([id, node]) => [
         Number(id),
         { ...node, x: node.x + action.dx, y: node.y + action.dy },

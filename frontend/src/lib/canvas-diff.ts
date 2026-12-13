@@ -25,7 +25,7 @@ export const authorKey = (author: CanvasAuthor | null) =>
 // Smaller differences are rounding, not a move.
 const MOVE_THRESHOLD = 4;
 
-type Items = { nodes: Map<string, TimelineNode>; notes: Map<string, TimelineNote>; links: Map<string, string[]> };
+type Items = { nodes: Map<string, TimelineNode>; notes: Map<string, TimelineNote>; links: Map<string, string[]>; slid: { x: number; y: number } };
 
 function itemsOf(data: TimelineData): Items {
   const ref = (id: number) => data.nodes[id]?.paper.openalexId;
@@ -46,33 +46,15 @@ function itemsOf(data: TimelineData): Items {
     const target = ref(edge.nodeId);
     if (target) add(`note:${edge.noteId}`, target, edge.relation ?? "about");
   }
-  return { nodes, notes, links: new Map([...lists].map(([key, values]) => [key, [...new Set(values)].sort()])) };
-}
-
-/** How far the whole board slid: it is moved over when something is dropped left of or above its origin. */
-function boardShift(before: Items, after: Items): { dx: number; dy: number } {
-  const counts = new Map<string, { dx: number; dy: number; n: number }>();
-  let total = 0;
-  const count = (a: { x: number; y: number } | undefined, b: { x: number; y: number }) => {
-    if (!a) return;
-    const dx = Math.round(b.x - a.x);
-    const dy = Math.round(b.y - a.y);
-    const entry = counts.get(`${dx},${dy}`) ?? { dx, dy, n: 0 };
-    entry.n += 1;
-    total += 1;
-    counts.set(`${dx},${dy}`, entry);
-  };
-  after.nodes.forEach((node, key) => count(before.nodes.get(key), node));
-  after.notes.forEach((note, key) => count(before.notes.get(key), note));
-  const most = [...counts.values()].sort((a, b) => b.n - a.n)[0];
-  return most && total > 1 && most.n > total / 2 ? { dx: most.dx, dy: most.dy } : { dx: 0, dy: 0 };
+  return { nodes, notes, slid: data.boardShift ?? { x: 0, y: 0 }, links: new Map([...lists].map(([key, values]) => [key, [...new Set(values)].sort()])) };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 function compare(before: Items, after: Items): { kinds: Map<string, ChangeKind>; shift: { dx: number; dy: number } } {
   const kinds = new Map<string, ChangeKind>();
-  const shift = boardShift(before, after);
+  // How far the whole board slid in between, which is not a move of anything on it.
+  const shift = { dx: after.slid.x - before.slid.x, dy: after.slid.y - before.slid.y };
   const moved = (a: { x: number; y: number }, b: { x: number; y: number }) =>
     Math.abs(b.x - a.x - shift.dx) > MOVE_THRESHOLD || Math.abs(b.y - a.y - shift.dy) > MOVE_THRESHOLD;
   // Links to a paper that came or went are part of that paper's change, not of this item's.

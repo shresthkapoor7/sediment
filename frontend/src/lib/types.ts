@@ -367,6 +367,8 @@ export interface TimelineData {
   expansions: Expansion[];
   /** Which card size and spacing the stored positions were laid out with. */
   layoutVersion?: number;
+  /** How far everything has been slid in all to keep the board clear of its origin. Tells sliding from moving. */
+  boardShift?: { x: number; y: number };
   traceSummary?: TraceSummary;
   traceEvidence?: TraceEvidence;
 }
