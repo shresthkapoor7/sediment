@@ -128,6 +128,8 @@ export default function Home() {
   const graphTitleRef = useRef("");
   const [graphDescription, setGraphDescription] = useState("");
   const graphDescriptionRef = useRef("");
+  // What the agent named or described a canvas and the server hasn't confirmed: sent again with the next save.
+  const unsavedDetailsRef = useRef<{ graphId: string; title?: string; description?: string } | null>(null);
   // The canvas the latest description save was made for.
   const savingForGraphRef = useRef<string | null>(null);
   // Each description save gets a number; only the newest save may update the screen when it finishes.
@@ -323,6 +325,25 @@ export default function Home() {
     while (opsGraphRef.current === forGraphId && pendingOpsRef.current.length);
   }, [flushOnce]);
 
+  const saveAgentDetails = useCallback(async (forGraphId: string) => {
+    const unsaved = unsavedDetailsRef.current;
+    if (unsaved?.graphId !== forGraphId || opsGraphRef.current !== forGraphId) return;
+    // Only what is still on screen: anything the researcher typed since wins.
+    const title = unsaved.title === graphTitleRef.current ? unsaved.title : undefined;
+    const description = unsaved.description === graphDescriptionRef.current ? unsaved.description : undefined;
+    if (title === undefined && description === undefined) return;
+    await updateCanvasDetails(forGraphId, {
+      ...(title !== undefined ? { title } : {}), ...(description !== undefined ? { description } : {}), setBy: "agent",
+    });
+    const now = unsavedDetailsRef.current; // the agent may have changed them again meanwhile
+    if (now?.graphId !== forGraphId) return;
+    unsavedDetailsRef.current = {
+      graphId: forGraphId,
+      title: now.title === title ? undefined : now.title,
+      description: now.description === description ? undefined : now.description,
+    };
+  }, []);
+
   const scheduleGraphUpdate = useCallback(
     (nextData: TimelineData, nextQuery: string) => {
       if (!graphId || !userId) return;
@@ -345,6 +366,7 @@ export default function Home() {
             query: nextQuery,
             seedPaperId: selectedSeedOpenalexId ?? nextData.nodes[nextData.rootId]?.paper.openalexId ?? null,
           }))
+          .then(() => saveAgentDetails(graphId))
           .then(() => {
             setSaveState("saved");
             saveStateTimeoutRef.current = window.setTimeout(() => {
@@ -356,7 +378,7 @@ export default function Home() {
           });
       }, 700);
     },
-    [flushCanvasOps, graphId, selectedSeedOpenalexId, userId],
+    [flushCanvasOps, graphId, saveAgentDetails, selectedSeedOpenalexId, userId],
   );
 
   const canEditGraphTitle = Boolean(
@@ -708,30 +730,31 @@ export default function Home() {
     if (!graphId || !userId || !timelineDataRef.current) return;
     const title = details.title?.trim();
     const description = details.description?.trim();
-    const changes: Parameters<typeof updateCanvasDetails>[1] = { setBy: "agent" };
+    let unsaved = unsavedDetailsRef.current?.graphId === graphId ? unsavedDetailsRef.current : { graphId };
     if (title && title !== graphTitleRef.current) {
       graphTitleRef.current = title;
       setGraphTitle(title);
       titleSetByRef.current = "agent";
       setTitleSetBy("agent");
-      changes.title = title;
+      unsaved = { ...unsaved, title };
     }
     if (description && description !== graphDescriptionRef.current) {
       graphDescriptionRef.current = description;
       setGraphDescription(description);
       descriptionSetByRef.current = "agent";
       setDescriptionSetBy("agent");
-      changes.description = description;
+      unsaved = { ...unsaved, description };
     }
-    if (changes.title === undefined && changes.description === undefined) return;
+    unsavedDetailsRef.current = unsaved;
+    if (unsaved.title === undefined && unsaved.description === undefined) return;
     setSaveState("saving");
-    void updateCanvasDetails(graphId, changes)
+    void saveAgentDetails(graphId)
       .then(() => {
         setSaveState("saved");
         saveStateTimeoutRef.current = window.setTimeout(() => setSaveState("idle"), 1800);
       })
       .catch(() => setSaveState("error"));
-  }, [graphId, userId]);
+  }, [graphId, saveAgentDetails, userId]);
 
   const canvasDetails = useMemo(() => ({
     title: graphTitle || searchedQuery,
