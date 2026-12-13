@@ -56,11 +56,7 @@ language sql stable security definer set search_path = public as $$
             from jsonb_each(coalesce(o.op->'data'->'notes', '{}'::jsonb)) n)
         end
       ) order by o.id)
-      from (
-        -- Typing logs one operation per keystroke; the last one of each save has the text that was kept.
-        select *, row_number() over (partition by version, op->>'type', op->>'noteId', op->'patch' ? 'text' order by id desc) as from_last
-        from canvas_operations where graph_id = p_graph_id
-      ) o
+      from canvas_operations o
       -- Edits made before signing in belong to whoever claimed the canvas, its owner.
       left join auth.users u on u.id::text = case o.actor_kind when 'account' then o.actor_id else p_user_id::text end
       left join auth.oauth_clients c on c.id::text = coalesce(o.client_id, case when o.via = 'mcp' then (
@@ -68,9 +64,10 @@ language sql stable security definer set search_path = public as $$
         select min(k.client_id::text) from auth.oauth_consents k
         where k.user_id::text = o.actor_id and k.granted_at <= o.created_at having count(distinct k.client_id) = 1
       ) end)
-      where o.op->>'type' in
+      -- Every text edit counts, also one replaced within the same save: an undo can return to the canvas between them.
+      where o.graph_id = p_graph_id and (o.op->>'type' in
         ('add_paper', 'add_note', 'add_notes', 'lineage_changes', 'note_changes', 'delete_node', 'delete_note', 'restore')
-        or (o.op->>'type' = 'update_note' and o.op->'patch' ? 'text' and o.from_last = 1)
+        or (o.op->>'type' = 'update_note' and o.op->'patch' ? 'text'))
     ), '[]'::jsonb)
   end;
 $$;

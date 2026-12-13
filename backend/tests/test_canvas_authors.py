@@ -62,6 +62,12 @@ class FoldAuthorsTests(unittest.TestCase):
         self.assertEqual(self.via([*events, back("add")]), {"paper:W1": "ui"})  # undoing a move
         self.assertEqual(self.via([*events, back("v:0")]), {})  # on the canvas before the log began
 
+    def test_undoing_to_between_two_edits_of_one_save(self):
+        events = [event("mcp", version=1, added=["note:a"], texts={"note:a": "x"}), event(version=2, opId="A", texts={"note:a": "A"}),
+                  event(version=2, opId="P", added=["paper:W1"]), event(version=2, opId="B", texts={"note:a": "B"})]
+        undo = event(version=3, present=["note:a", "paper:W1"], texts={"note:a": "A"}, to="P")
+        self.assertEqual(self.via([*events, undo]), {"note:a": "mcp+ui", "paper:W1": "ui"})
+
     def test_undoing_to_a_text_written_twice(self):
         events = [event(opId="1", added=["note:a"], texts={"note:a": "A"}), event("agent", opId="2", texts={"note:a": "B"}), event(opId="3", texts={"note:a": "A"})]
         for to, expected in (("1", "ui"), ("3", "ui+agent")):
