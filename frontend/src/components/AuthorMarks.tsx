@@ -68,7 +68,7 @@ export function AuthorMarks({ authors }: { authors?: CanvasAuthor[] }) {
 
 function Picture({ author, order }: { author: CanvasAuthor; order: number }) {
   return (
-    <span className={styles.picture} style={{ zIndex: order }} aria-hidden="true">
+    <span className={styles.picture} data-by={author.via === "agent" ? "sediment" : author.isClaude ? "claude" : undefined} style={{ zIndex: order }} aria-hidden="true">
       {author.avatar
         // eslint-disable-next-line @next/next/no-img-element
         ? <img className={styles.person} src={author.avatar} alt="" referrerPolicy="no-referrer" draggable={false} />

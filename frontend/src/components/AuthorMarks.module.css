@@ -10,6 +10,9 @@ button.marks { padding: 0; border: 0; background: none; cursor: pointer; }
 .stack:not([data-spread]) > .picture + .picture > .person { mask-image: radial-gradient(circle at -1px 11px, transparent 12.5px, #000 13px); }
 .stack[data-spread] > .picture + .picture { margin-left: 6px; }
 .person { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--border-hover); color: var(--text-primary); font: 600 10px/1 var(--font-sans), sans-serif; }
+/* Ringed in the colour of the agent that acted: Claude's orange, or the Sediment logo's (white on dark). */
+.picture[data-by] > .person { box-sizing: border-box; border: 1.5px solid var(--text-primary); }
+.picture[data-by="claude"] > .person { border-color: #d97757; }
 /* Sits on the picture's bottom-right quarter. */
 .badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 13px; height: 13px; color: var(--text-primary); }
 /* Apps without a known logo: their initial needs a fill to be readable over the picture. */
