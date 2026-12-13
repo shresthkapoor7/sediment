@@ -10,7 +10,8 @@ language sql stable security definer set search_path = public as $$
     coalesce((
       select jsonb_agg(jsonb_build_object(
         'at', extract(epoch from o.created_at), 'redo', o.op->'redo',
-        'restoredFrom', extract(epoch from (o.op->>'restoredFrom')::timestamptz),
+        -- Only a restore's is checked to be a timestamp; casting any other could fail the whole list.
+        'restoredFrom', case when o.op->>'type' = 'restore' then extract(epoch from (o.op->>'restoredFrom')::timestamptz) end,
         'via', o.via, 'actorKind', o.actor_kind, 'actorId', o.actor_id,
         'actorName', coalesce(u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'name'),
         'actorAvatar', coalesce(u.raw_user_meta_data->>'avatar_url', u.raw_user_meta_data->>'picture'),
