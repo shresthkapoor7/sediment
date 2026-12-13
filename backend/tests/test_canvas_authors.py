@@ -43,6 +43,10 @@ class FoldAuthorsTests(unittest.TestCase):
         events = [event(added=["note:a"], texts={"note:a": "empty"}), event(texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"}), event(texts={"note:a": "best"})]
         self.assertEqual(self.via(events), {"note:a": "ui+agent"})
 
+    def test_a_note_rewritten_and_deleted_at_once_is_gone(self):
+        self.assertEqual(self.via([event(added=["note:a"], texts={"note:a": "x"}), event("agent", removed=["note:a"], texts={"note:a": "y"})]), {})
+        self.assertEqual(self.via([event("agent", added=["note:a"], removed=["note:a"], texts={"note:a": "y"})]), {})
+
     def test_undoing_a_rewrite_gives_the_note_back(self):
         events = [event(added=["note:a"], texts={"note:a": "mine"}), event("agent", texts={"note:a": "better"}),
                   event(present=["note:a"], texts={"note:a": "mine"})]

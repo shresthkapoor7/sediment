@@ -54,18 +54,20 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Auth
                 if (key, text) in written:
                     current[key] = written[(key, text)]
             continue
-        for key in event.get("removed") or []:
-            if key and (authors := current.pop(item_key(key), None)):
-                removed[item_key(key)] = authors
+        gone = {item_key(key) for key in event.get("removed") or [] if key}
+        for key in gone:
+            if authors := current.pop(key, None):
+                removed[key] = authors
         author = author_of(event, viewer_id)
         added = {item_key(key) for key in event.get("added") or [] if key}
-        for key in added - current.keys():
+        for key in {key for key in added if not (key in gone and key.startswith("note:"))} - current.keys():
             current[key] = [author]
             removed.pop(key, None)
             if key in texts:
                 written[(key, texts[key])] = current[key]
         for key, text in texts.items():
-            if key not in added:
+            # One operation can rewrite a note and delete it; the deletion comes last.
+            if key not in added and key not in gone:
                 current[key] = _joined(current.get(key, []), author)
                 written[(key, text)] = current[key]
     return current
