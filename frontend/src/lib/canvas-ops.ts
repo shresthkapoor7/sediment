@@ -33,6 +33,8 @@ export type CanvasOp = { id?: string } & (
 export type CanvasOpSource = "ui" | "agent" | "mcp";
 
 export const MAX_OPS_PER_COMMIT = 200;
+/** How many the backend takes once lineage operations are split up (`CommitCanvasOpsRequest.ops`). */
+const MAX_LOGGED_OPS = 2000;
 export const MAX_GRAPH_DESCRIPTION_LENGTH = 500;
 
 // Boundary validation: ops arrive as JSON from the browser, so check every field the reducer reads.
@@ -147,8 +149,10 @@ export function applyCanvasOps(data: TimelineData, ops: CanvasOp[]): TimelineDat
 
 const bareId = (openalexId: string) => openalexId.slice(openalexId.lastIndexOf("/") + 1).toUpperCase();
 
+type LineageOp = Extract<CanvasOp, { type: "lineage_changes" }>;
+
 /** One operation per change, so the log keeps their order: a paper removed and then added again is new. */
-function effectiveLineage(data: TimelineData, op: Extract<CanvasOp, { type: "lineage_changes" }>): CanvasOp[] {
+function effectiveLineage(data: TimelineData, op: LineageOp): LineageOp[] {
   let current = data;
   return op.changes.map((change) => {
     // A change removes first and adds after, so look at what its removals alone leave.
@@ -167,13 +171,18 @@ function effectiveLineage(data: TimelineData, op: Extract<CanvasOp, { type: "lin
 export function applyAndTrimCanvasOps(data: TimelineData, ops: CanvasOp[]): { data: TimelineData; ops: CanvasOp[] } {
   const effective: CanvasOp[] = [];
   let current = data;
-  for (const op of ops) {
+  for (const [index, op] of ops.entries()) {
     const next = applyCanvasOp(current, op);
     if (next === current) continue;
     const before = current;
     current = next;
-    if (op.type === "lineage_changes") effective.push(...effectiveLineage(before, op));
-    else effective.push(op);
+    if (op.type === "lineage_changes") {
+      const split = effectiveLineage(before, op);
+      // Too many to log one by one, with room for the rest: keep them together rather than have the save refused.
+      const fits = effective.length + split.length + (ops.length - index - 1) <= MAX_LOGGED_OPS;
+      if (fits) effective.push(...split);
+      else effective.push({ ...op, changes: split.flatMap((single) => single.changes) });
+    } else effective.push(op);
   }
   return { data: current, ops: effective };
 }
