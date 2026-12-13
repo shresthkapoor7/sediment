@@ -425,32 +425,23 @@ export function TimelineNoteCard({
           </div>
         )}
 
-        {!readOnly && activeNodeId && (
-          <button
-            data-note-control="true"
-            type="button"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => onToggleActiveConnection?.(note.id)}
-            style={{
-              position: "relative",
-              width: "calc(100% - 1.25rem)",
-              margin: "0 0.625rem 0.625rem",
-              borderRadius: "0.375rem",
-              background: "color-mix(in srgb, var(--text-primary) 8%, transparent)",
-              color: isConnectedToActiveNode ? "var(--text-primary)" : "var(--text-secondary)",
-              cursor: "pointer",
-              fontSize: "0.625rem",
-              fontFamily: "var(--font-mono), monospace",
-              letterSpacing: "0.04em",
-              padding: "0.375rem 0.5rem",
-              textTransform: "uppercase",
-            }}
-          >
-            {isConnectedToActiveNode ? "Unlink selected paper" : "Link selected paper"}
-          </button>
+        {(hasAuthorMarks(authors) || (!readOnly && activeNodeId)) && (
+          <div className={styles.foot}>
+            {!readOnly && activeNodeId && (
+              <button
+                data-note-control="true"
+                type="button"
+                className={styles.link}
+                data-linked={isConnectedToActiveNode ? "" : undefined}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => onToggleActiveConnection?.(note.id)}
+              >
+                {isConnectedToActiveNode ? "Unlink selected paper" : "Link selected paper"}
+              </button>
+            )}
+            <AuthorMarks authors={authors} />
+          </div>
         )}
-
-        {hasAuthorMarks(authors) && <div className={styles.foot}><AuthorMarks authors={authors} /></div>}
 
         {!readOnly && (
           <button

@@ -10,8 +10,11 @@
 .input { width: 100%; height: 100%; overflow: hidden; resize: none; border: 0; outline: 0; background: transparent; color: var(--text-primary); cursor: text; }
 /* The author row brings its own space below. */
 .text:has(~ .foot), .editor:has(~ .foot) > * { padding-bottom: .25rem; }
-.foot { display: flex; justify-content: flex-end; flex-shrink: 0; padding: 0 .875rem .875rem; }
+.foot { display: flex; align-items: center; justify-content: flex-end; gap: .625rem; flex-shrink: 0; padding: 0 .875rem .875rem; }
 
 .changes { color: var(--text-primary); white-space: pre-wrap; user-select: text; }
 .changes ins { color: var(--by); background: color-mix(in srgb, var(--by) 16%, transparent); text-decoration: none; }
 .changes del { color: var(--by); text-decoration: line-through; }
+/* Takes the row up to the author pictures. */
+.link { flex: 1 1 0; min-width: 0; padding: .375rem .5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-secondary); font: 400 .625rem/1.5 var(--font-mono), monospace; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+.link[data-linked] { color: var(--text-primary); }
