@@ -24,8 +24,9 @@ export type CanvasOp =
   | ({ type: "lineage_changes"; changes: LineageChange[] } & Locked)
   | { type: "note_changes"; changes: TimelineNoteChange[] }
   | { type: "node_color_changes"; changes: TimelineNodeColorChange[] }
-  /** Undo, redo and the version history put back a whole earlier state. `restoredFrom` is the time of that version. */
-  | { type: "restore"; data: TimelineData; restoredFrom?: string };
+  /** Undo, redo and the version history put back a whole earlier state. `restoredFrom` is the time of that version,
+   *  `redo` tells a redo from an undo. */
+  | { type: "restore"; data: TimelineData; restoredFrom?: string; redo?: boolean };
 export type CanvasOpSource = "ui" | "agent" | "mcp";
 
 export const MAX_OPS_PER_COMMIT = 200;
@@ -74,7 +75,8 @@ const VALIDATORS: Record<CanvasOp["type"], (op: Obj) => boolean> = {
   note_changes: (o) => arrOf(o.changes, (c) => isObj(c) && Array.isArray(c.createdNotes) && Array.isArray(c.updatedNotes)
     && strArr(c.deletedNoteIds) && Array.isArray(c.connections) && Array.isArray(c.disconnections)),
   node_color_changes: (o) => arrOf(o.changes, (c) => isObj(c) && isStr(c.paperId) && (c.borderColor === null || isStr(c.borderColor))),
-  restore: (o) => isTimelineData(o.data) && (o.restoredFrom === undefined || (isStr(o.restoredFrom) && isTimestamp(o.restoredFrom))),
+  restore: (o) => isTimelineData(o.data) && (o.restoredFrom === undefined || (isStr(o.restoredFrom) && isTimestamp(o.restoredFrom)))
+    && (o.redo === undefined || typeof o.redo === "boolean"),
 };
 
 /** Checks the op's type and every field the reducer relies on. The reducer ignores ops that point at missing items. */

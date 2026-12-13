@@ -643,9 +643,9 @@ export default function Home() {
     clearHistory();
   }, [graphId, clearHistory]);
 
-  const showHistoryResult = useCallback((next: TimelineData | null, restoredFrom?: string) => {
+  const showHistoryResult = useCallback((next: TimelineData | null, from: { restoredFrom?: string; redo?: boolean } = {}) => {
     if (!next) return;
-    pendingOpsRef.current.push({ op: { type: "restore", data: next, ...(restoredFrom ? { restoredFrom } : null) }, via: "ui" });
+    pendingOpsRef.current.push({ op: { type: "restore", data: next, ...from }, via: "ui" });
     timelineDataRef.current = next;
     setTimelineData(next);
     scheduleGraphUpdate(next, searchedQuery);
@@ -658,7 +658,7 @@ export default function Home() {
 
   const handleRedo = useCallback((steps = 1) => {
     const current = timelineDataRef.current;
-    if (current) showHistoryResult(redoHistory(current, steps));
+    if (current) showHistoryResult(redoHistory(current, steps), { redo: true });
   }, [redoHistory, showHistoryResult]);
 
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -671,7 +671,7 @@ export default function Home() {
     const current = timelineDataRef.current;
     if (!current) return;
     recordHistory(current, { label: "Restored an earlier version" });
-    showHistoryResult(data, versionTime);
+    showHistoryResult(data, { restoredFrom: versionTime });
     setVersionsOpen(false);
     setRestoredAt(versionTime);
   }, [recordHistory, showHistoryResult]);
