@@ -21,11 +21,12 @@ const geistSans = Geist({
   display: "swap",
 });
 
+// No fixed weights: like the fonts above this loads the variable file. Google answered Vercel's request for fixed
+// weights with file URLs that Turbopack cannot read, which failed the build.
 const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
-  weight: ["400", "500"],
 });
 
 // Source Serif is only used for the hero equations — italic axis alone.

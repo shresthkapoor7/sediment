@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { getBackendBaseUrl } from "@/app/api/_lib/backend-proxy";
-import type { CanvasOp } from "@/lib/canvas-ops";
+import { MAX_GRAPH_DESCRIPTION_LENGTH, type CanvasOp } from "@/lib/canvas-ops";
 import { commitCanvasOps } from "@/lib/server/canvas-commit";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
 import type { GraphPaper, TimelineData, TimelineNoteKind } from "@/lib/types";
@@ -19,12 +19,13 @@ const failure = (message: string): Text => ({ ...text(message), isError: true })
 const NOTE_KINDS = ["field_note", "question", "insight", "todo", "contradiction"] as const;
 
 /** What an agent needs to work with a canvas, without layout coordinates. */
-function summarize(id: string, title: string, data: TimelineData) {
+function summarize(id: string, title: string, description: string, data: TimelineData) {
   const nodes = Object.values(data.nodes);
   const byNumeric = new Map(nodes.map((node) => [node.id, node.paper.openalexId]));
   return {
     id,
     title,
+    description,
     papers: nodes.map((node) => ({
       openalexId: node.paper.openalexId, title: node.paper.title, year: node.paper.year,
       authors: (node.paper.authors ?? []).slice(0, 4), cluster: node.group ?? null,
@@ -92,25 +93,40 @@ export function createSedimentMcpServer(token: string): McpServer {
 
   server.registerTool("get_canvas", {
     title: "Read a canvas",
-    description: "A canvas's papers (with clusters), the links between them, and its notes.",
+    description: "A canvas's title, description, papers (with clusters), the links between them, and its notes.",
     inputSchema: { canvasId: z.string() },
     annotations: { readOnlyHint: true },
   }, ({ canvasId }) => run(async () => {
-    const graph = await api(`/graphs/${encodeURIComponent(canvasId)}`) as { id: string; query: string; data: TimelineData; metadata: { title?: string } };
-    return text(summarize(graph.id, graph.metadata.title || graph.query, graph.data));
+    const graph = await api(`/graphs/${encodeURIComponent(canvasId)}`) as { id: string; query: string; data: TimelineData; metadata: { title?: string; description?: string } };
+    return text(summarize(graph.id, graph.metadata.title || graph.query, graph.metadata.description ?? "", graph.data));
   }));
 
   server.registerTool("create_canvas", {
     title: "Create a canvas",
     description: "Start a new, empty canvas. Add papers to it with add_papers.",
-    inputSchema: { title: z.string().min(1).max(120) },
-  }, ({ title }) => run(async () => {
+    inputSchema: { title: z.string().trim().min(1).max(120), description: z.string().trim().max(MAX_GRAPH_DESCRIPTION_LENGTH).optional() },
+  }, ({ title, description }) => run(async () => {
     const data = createEmptyTimeline();
     const graph = await api("/graphs", {
       method: "POST",
-      body: JSON.stringify({ userId: "-", query: title, data, metadata: { title, description: "", titleSetBy: "agent", descriptionSetBy: null, nodeCount: 0 } }),
+      body: JSON.stringify({ userId: "-", query: title, data, metadata: { title, description: description ?? "", titleSetBy: "agent", descriptionSetBy: description ? "agent" : null, nodeCount: 0 } }),
     }) as { id: string };
-    return text({ canvasId: graph.id, title });
+    return text({ canvasId: graph.id, title, description: description ?? "" });
+  }));
+
+  server.registerTool("update_canvas", {
+    title: "Rename or describe a canvas",
+    description: "Change a canvas's title, its description (what the canvas is for, shown beside the title), or both. Pass an empty description to clear it.",
+    inputSchema: {
+      canvasId: z.string(),
+      title: z.string().trim().min(1).max(120).optional(),
+      description: z.string().trim().max(MAX_GRAPH_DESCRIPTION_LENGTH).optional(),
+    },
+    annotations: { idempotentHint: true },
+  }, ({ canvasId, title, description }) => run(async () => {
+    if (title === undefined && description === undefined) return failure("Give a title or a description to change.");
+    const details = await api(`/graphs/${encodeURIComponent(canvasId)}/details`, { method: "PATCH", body: JSON.stringify({ title, description }) });
+    return text({ canvasId, ...(details as { title: string; description: string }) });
   }));
 
   server.registerTool("add_papers", {

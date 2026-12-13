@@ -1,6 +1,8 @@
 import type { CanvasOp, CanvasOpSource } from "./canvas-ops";
 import {
+  CanvasAuthors,
   CanvasDetails,
+  CanvasVersion,
   GlobalChatResponse,
   GlobalChatStreamEvent,
   GraphPaper,
@@ -468,6 +470,37 @@ export async function postCanvasOps(graphId: string, ops: CanvasOp[], via: Canva
     throw new APIError(detail || `Saving the canvas failed with status ${response.status}`, response.status);
   }
   return response.json();
+}
+
+export async function fetchCanvasAuthors(graphId: string): Promise<CanvasAuthors> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/authors`, { headers: identityHeaders() });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
+  return ((await response.json()) as { items: CanvasAuthors }).items;
+}
+
+/** The canvas's version history, newest first. */
+export async function fetchCanvasVersions(graphId: string): Promise<CanvasVersion[]> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/versions`, { headers: identityHeaders() });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
+  return ((await response.json()) as { items: CanvasVersion[] }).items;
+}
+
+export async function fetchCanvasVersionData(graphId: string, { id, version }: Pick<CanvasVersion, "id" | "version">): Promise<TimelineData> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/versions/${id}?version=${version}`, { headers: identityHeaders() });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
+  return ((await response.json()) as { data: TimelineData }).data;
+}
+
+/** Changes a canvas's title, description or both, leaving everything else (and whatever others just saved) alone. */
+export async function updateCanvasDetails(
+  graphId: string, details: { title?: string; description?: string; setBy: "user" | "agent" },
+): Promise<void> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/details`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...identityHeaders() },
+    body: JSON.stringify(details),
+  });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Update failed with status ${response.status}`, response.status);
 }
 
 export async function updateSavedGraph(

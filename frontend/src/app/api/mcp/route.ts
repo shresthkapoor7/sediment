@@ -27,17 +27,27 @@ function unauthorized(request: Request, error = "invalid_token") {
   });
 }
 
-async function verify(token: string): Promise<boolean> {
-  if (!supabaseUrl || !supabaseKey) return false;
+/** Asks Supabase rather than only checking the signature, so an app disconnected on /account is refused right away
+ *  instead of when its token expires. */
+async function verify(token: string): Promise<"ok" | "invalid" | "unavailable"> {
+  if (!supabaseUrl || !supabaseKey) return "invalid";
   const client = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await client.auth.getClaims(token);
-  return !error && !!data?.claims?.sub;
+  const { data, error } = await client.auth.getUser(token);
+  if (!error) return data.user ? "ok" : "invalid";
+  // An outage or rate limit is not a bad token: a 401 would make the client throw its sign-in away.
+  const status = error.status ?? 0;
+  return status >= 400 && status < 500 && status !== 429 ? "invalid" : "unavailable";
 }
 
 async function handle(request: Request): Promise<Response> {
   const header = request.headers.get("authorization") ?? "";
   const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  if (!token || !(await verify(token))) return unauthorized(request);
+  if (!token) return unauthorized(request);
+  const verdict = await verify(token);
+  if (verdict === "invalid") return unauthorized(request);
+  if (verdict === "unavailable") {
+    return Response.json({ error: "temporarily_unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
+  }
 
   const server = createSedimentMcpServer(token);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

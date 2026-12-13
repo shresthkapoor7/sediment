@@ -8,10 +8,12 @@ import { DETAIL_PANEL_DEFAULT_WIDTH, DETAIL_PANEL_MAX_WIDTH, DETAIL_PANEL_MIN_WI
 import { TIMELINE_MOBILE_BREAKPOINT_PX } from "@/lib/hover-preview";
 
 const MINIMAP_STORAGE_KEY = "sediment:minimap-enabled";
-import { CanvasDetails, CanvasDetailsChange, TimelineData, ChatSuggestion, GraphPaper, PaperAccessResponse, PaperContentResponse, TimelineNode, PaperChatStreamEvent, TimelineGraphAction, NodeBorderColor, TimelineNote, LineageChange, TimelineNodeColorChange, TimelineNoteChange, SpecialNoteFile, SpecialNoteFileListResponse } from "@/lib/types";
+const AUTHORS_STORAGE_KEY = "sediment:author-marks-enabled";
+import { CanvasAuthors, CanvasDetails, CanvasDetailsChange, TimelineData, ChatSuggestion, GraphPaper, PaperAccessResponse, PaperContentResponse, TimelineNode, PaperChatStreamEvent, TimelineGraphAction, NodeBorderColor, TimelineNote, LineageChange, TimelineNodeColorChange, TimelineNoteChange, SpecialNoteFile, SpecialNoteFileListResponse } from "@/lib/types";
 import { NODE_BORDER_COLOR_OPTIONS } from "@/lib/node-style";
 import { SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote } from "@/lib/note-style";
 import peek from "./PaperPeek.module.css";
+import styles from "./TimelineCanvas.module.css";
 import { NODE_DIMENSIONS, PADDING_X, PADDING_Y } from "@/lib/layout-constants";
 
 // The nearest the board's content may sit to its origin before everything is slid over.
@@ -20,7 +22,7 @@ const CANVAS_MIN_Y = PADDING_Y;
 
 import { TimelineNodeCard } from "./TimelineNode";
 import { TimelineEdgeLine } from "./TimelineEdge";
-import { TimelineNoteCard } from "./TimelineNote";
+import { TimelineNoteCard, type TextChange } from "./TimelineNote";
 import { TimelineNoteEdgeLine } from "./TimelineNoteEdge";
 import { GlobalChatPanel } from "./GlobalChatPanel";
 import { AddPaperDialog } from "./AddPaperDialog";
@@ -71,6 +73,8 @@ function capNodeMessages(messages: ChatMessage[]): ChatMessage[] {
 
 interface TimelineCanvasProps {
   data: TimelineData;
+  /** Who worked on each paper and note; items without an entry show no mark. */
+  authors?: CanvasAuthors;
   onGraphAction?: (action: TimelineGraphAction) => void;
   /** Undo and redo for the canvas; omitted where the canvas cannot be edited. */
   history?: { undoItems: HistoryItem[]; redoItems: HistoryItem[]; onUndo: (steps: number) => void; onRedo: (steps: number) => void };
@@ -93,7 +97,14 @@ interface TimelineCanvasProps {
   graphId?: string | null;
   userId?: string | null;
   saveState?: "idle" | "saving" | "saved" | "error";
+  /** Version history: changes to mark, keyed like `authors`. Papers don't open while this is set. */
+  highlights?: Record<string, CanvasHighlight>;
+  /** Brings an item (keyed like `authors`) to the middle; a new `nonce` does it again. */
+  focusItem?: { key: string; nonce: number } | null;
 }
+
+/** A change marked on the canvas in the version history. */
+export interface CanvasHighlight { color: string; label: string; removed?: boolean; text?: TextChange[] }
 
 interface HoverPreviewState {
   nodeId: number;
@@ -110,6 +121,7 @@ type PaperAccessState = PaperAccessResponse | {
 
 export function TimelineCanvas({
   data,
+  authors,
   onGraphAction,
   history,
   onLineageChanges,
@@ -130,6 +142,8 @@ export function TimelineCanvas({
   graphId,
   userId,
   saveState = "idle",
+  highlights,
+  focusItem,
 }: TimelineCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -151,6 +165,7 @@ export function TimelineCanvas({
 
   const [zoomDisplay, setZoomDisplay] = useState(1);
   const [minimapEnabled, setMinimapEnabled] = useState(true);
+  const [authorMarksEnabled, setAuthorMarksEnabled] = useState(false);
   const viewListenersRef = useRef(new Set<() => void>());
   const [addPaperOpen, setAddPaperOpen] = useState(false);
   const [agentMentionRequest, setAgentMentionRequest] = useState<{ paperId: string; nonce: number; quote?: string } | null>(null);
@@ -372,7 +387,16 @@ export function TimelineCanvas({
   }, [detailPanelWidth]);
 
   const allNodes = Object.values(data.nodes);
-  const allNotes = Object.values(data.notes ?? {});
+  // Notes that fit their text are as tall as they measure, so links, bounds and the minimap use that height. A
+  // height the researcher dragged is the one to draw, never the last one measured.
+  const [noteHeights, setNoteHeights] = useState<Record<string, number>>({});
+  const handleMeasureNote = useCallback((noteId: string, height: number) => {
+    setNoteHeights((heights) => heights[noteId] === height ? heights : { ...heights, [noteId]: height });
+  }, []);
+  const fittedNotes = useMemo<Record<string, TimelineNote>>(() => Object.fromEntries(
+    Object.entries(data.notes ?? {}).map(([id, note]) => [id, !isSpecialNote(note) && !note.fixedHeight && noteHeights[id] ? { ...note, height: noteHeights[id] } : note]),
+  ), [data.notes, noteHeights]);
+  const allNotes = Object.values(fittedNotes);
   const maxX =
     allNodes.length === 0 && allNotes.length === 0
       ? NODE_DIMENSIONS.width + 120
@@ -444,8 +468,9 @@ export function TimelineCanvas({
         // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate the persisted minimap preference.
         setMinimapEnabled(false);
       }
+      if (window.localStorage.getItem(AUTHORS_STORAGE_KEY) === "true") setAuthorMarksEnabled(true);
     } catch {
-      // Storage can be blocked; the minimap just stays on.
+      // Storage can be blocked; both just keep their defaults.
     }
   }, []);
 
@@ -459,6 +484,16 @@ export function TimelineCanvas({
       return !value;
     });
   }, []);
+
+  const toggleAuthorMarks = () => {
+    const next = !authorMarksEnabled;
+    setAuthorMarksEnabled(next);
+    try {
+      window.localStorage.setItem(AUTHORS_STORAGE_KEY, String(next));
+    } catch {
+      // Not persisting is fine.
+    }
+  };
 
   const subscribeToView = useCallback((listener: () => void) => {
     viewListenersRef.current.add(listener);
@@ -695,14 +730,15 @@ export function TimelineCanvas({
     };
   }, [applyTransform]);
 
+  const isHistoryView = Boolean(highlights);
   const handleNodeClick = useCallback((id: number) => {
-    if (suppressNodeClickRef.current) return;
+    if (suppressNodeClickRef.current || isHistoryView) return;
     setActiveNodeId((prev) => (prev === id ? null : id));
     if (isMobileViewport) onGlobalChatOpenChange?.(false);
     setHoveredNode(null);
     setChatInput("");
     setIsThinking(Object.keys(activePaperStreamsRef.current).length > 0);
-  }, [isMobileViewport, onGlobalChatOpenChange]);
+  }, [isHistoryView, isMobileViewport, onGlobalChatOpenChange]);
 
   const clearHoverHideTimeout = useCallback(() => {
     if (hoverHideTimeoutRef.current) {
@@ -825,13 +861,46 @@ export function TimelineCanvas({
     [detailPanelWidth, getClampedDetailPanelWidth, isMobileViewport]
   );
 
+  /** Where a paper or note is on the canvas, by its key ("paper:<openalexId>", "note:<id>"). */
+  const itemFrame = (key: string) => {
+    if (key.startsWith("note:")) {
+      const note = fittedNotes[key.slice(5)];
+      return note && {
+        left: note.x, top: note.y, width: note.width ?? TIMELINE_NOTE_DEFAULT_WIDTH,
+        height: note.height ?? (isSpecialNote(note) ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT),
+      };
+    }
+    const node = allNodes.find((candidate) => `paper:${candidate.paper.openalexId}` === key);
+    return node && { left: node.x, top: node.y, ...NODE_DIMENSIONS };
+  };
+
+  const fitToView = () => {
+    if (!containerRef.current) return;
+    const { clientWidth, clientHeight } = containerRef.current;
+    // Keep a margin round the content and clear the toolbar along the bottom.
+    const margin = 48;
+    const toolbar = 72;
+    const width = Math.max(contentBounds.maxX - contentBounds.minX, 1);
+    const height = Math.max(renderedMaxY(contentBounds.maxY) - contentBounds.minY, 1);
+    const availableWidth = Math.max(clientWidth - margin * 2, 1);
+    const availableHeight = Math.max(clientHeight - margin * 2 - toolbar, 1);
+    const fitZoom = Math.min(availableWidth / width, availableHeight / height, 1.25);
+    zoomRef.current = fitZoom;
+    panRef.current = {
+      x: (clientWidth - width * fitZoom) / 2 - contentBounds.minX * fitZoom,
+      y: (clientHeight - toolbar - height * fitZoom) / 2 - contentBounds.minY * fitZoom,
+    };
+    applyTransform();
+    setZoomDisplay(Math.round(fitZoom * 100));
+  };
+
   // Initial mount: fit-to-view on mobile, 1:1 centered on desktop
   useEffect(() => {
     if (containerRef.current && !hasCentered.current) {
       const { clientWidth, clientHeight } = containerRef.current;
       const isMobile = clientWidth <= TIMELINE_MOBILE_BREAKPOINT_PX; // matches globals.css 40rem breakpoint
       const fitZoom = Math.min(clientWidth / maxX, clientHeight / maxY, 1);
-      const initialZoom = isMobile ? fitZoom : 1;
+      const initialZoom = isMobile || isHistoryView ? fitZoom : 1;
       zoomRef.current = initialZoom;
       panRef.current = {
         x: (clientWidth - maxX * initialZoom) / 2,
@@ -841,10 +910,66 @@ export function TimelineCanvas({
       setZoomDisplay(Math.round(initialZoom * 100));
       hasCentered.current = true;
     }
-  }, [applyTransform, maxX, maxY]);
+  }, [applyTransform, isHistoryView, maxX, maxY]);
+
+  // Another version can have everything somewhere else. Keep the view unless none of it is on screen.
+  useEffect(() => {
+    if (!isHistoryView || !hasContent || !containerRef.current) return;
+    const { clientWidth, clientHeight } = containerRef.current;
+    const { x, y } = panRef.current;
+    const zoom = zoomRef.current;
+    const keys = [...allNodes.map((node) => `paper:${node.paper.openalexId}`), ...allNotes.map((note) => `note:${note.id}`)];
+    const visible = keys.some((key) => {
+      const frame = itemFrame(key);
+      return frame && frame.left * zoom + x < clientWidth && (frame.left + frame.width) * zoom + x > 0
+        && frame.top * zoom + y < clientHeight && (frame.top + frame.height) * zoom + y > 0;
+    });
+    if (!visible) fitToView();
+    // Only when another version is shown, not as notes are measured.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, isHistoryView]);
+
+  useEffect(() => {
+    const frame = focusItem && itemFrame(focusItem.key);
+    if (!frame) return;
+    const el = containerRef.current;
+    if (!el) return;
+    const from = { ...panRef.current, zoom: zoomRef.current };
+    // Close enough to read what changed.
+    const zoom = Math.max(from.zoom, 0.8);
+    const to = {
+      x: el.clientWidth / 2 - (frame.left + frame.width / 2) * zoom,
+      y: el.clientHeight / 2 - (frame.top + frame.height / 2) * zoom,
+    };
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    const start = performance.now();
+    let request = 0;
+    const move = (now: number) => {
+      const t = duration ? Math.min(Math.max((now - start) / duration, 0), 1) : 1;
+      const eased = 1 - (1 - t) ** 3;
+      zoomRef.current = from.zoom + (zoom - from.zoom) * eased;
+      panRef.current = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
+      applyTransform();
+      if (t < 1) request = requestAnimationFrame(move);
+      else setZoomDisplay(Math.round(zoom * 100));
+    };
+    request = requestAnimationFrame(move);
+    // The researcher taking hold of the canvas wins.
+    const stop = () => cancelAnimationFrame(request);
+    el.addEventListener("wheel", stop, { passive: true });
+    el.addEventListener("pointerdown", stop);
+    return () => {
+      stop();
+      el.removeEventListener("wheel", stop);
+      el.removeEventListener("pointerdown", stop);
+    };
+    // Only when asked to: redrawing or re-measuring must not move the view back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusItem]);
 
   const nodeArray = Object.values(data.nodes);
-  const noteArray = Object.values(data.notes ?? {});
+  const noteArray = allNotes;
+  const shownAuthors = authorMarksEnabled ? authors : undefined;
   const specialNotes = useMemo(
     () => Object.values(data.notes ?? {}).filter((note) => isSpecialNote(note) && Boolean(note.specialNote)),
     [data.notes],
@@ -1394,7 +1519,7 @@ export function TimelineCanvas({
     for (const node of Object.values(data.nodes)) {
       items.push({ id: `node:${node.id}`, kind: "card", x: node.x, y: node.y, width: NODE_DIMENSIONS.width, height: NODE_DIMENSIONS.height });
     }
-    for (const note of Object.values(data.notes ?? {})) {
+    for (const note of Object.values(fittedNotes)) {
       items.push({
         id: `note:${note.id}`,
         kind: "note",
@@ -1405,7 +1530,7 @@ export function TimelineCanvas({
       });
     }
     return items;
-  }, [data.nodes, data.notes, groupRegions]);
+  }, [data.nodes, fittedNotes, groupRegions]);
 
   const handleSetNodeGroup = useCallback((nodeId: number, group: string | null) => {
     if (readOnly) return;
@@ -1442,7 +1567,7 @@ export function TimelineCanvas({
   );
 
   const handleResizeNote = useCallback(
-    (noteId: string, width: number, height: number) => {
+    (noteId: string, width: number, height: number, fixedHeight: boolean) => {
       if (readOnly) return;
       onGraphAction?.({
         type: "update_note",
@@ -1450,6 +1575,7 @@ export function TimelineCanvas({
         patch: {
           width: Math.round(width),
           height: Math.round(height),
+          fixedHeight,
           updatedAt: new Date().toISOString(),
         },
       });
@@ -1751,26 +1877,7 @@ export function TimelineCanvas({
         <button
           data-canvas-ui="true"
           title="Fit to view"
-          onClick={() => {
-            if (containerRef.current) {
-              const { clientWidth, clientHeight } = containerRef.current;
-              // Keep a margin round the content and clear the toolbar along the bottom.
-              const margin = 48;
-              const toolbar = 72;
-              const width = Math.max(contentBounds.maxX - contentBounds.minX, 1);
-              const height = Math.max(renderedMaxY(contentBounds.maxY) - contentBounds.minY, 1);
-              const availableWidth = Math.max(clientWidth - margin * 2, 1);
-              const availableHeight = Math.max(clientHeight - margin * 2 - toolbar, 1);
-              const fitZoom = Math.min(availableWidth / width, availableHeight / height, 1.25);
-              zoomRef.current = fitZoom;
-              panRef.current = {
-                x: (clientWidth - width * fitZoom) / 2 - contentBounds.minX * fitZoom,
-                y: (clientHeight - toolbar - height * fitZoom) / 2 - contentBounds.minY * fitZoom,
-              };
-              applyTransform();
-              setZoomDisplay(Math.round(fitZoom * 100));
-            }
-          }}
+          onClick={fitToView}
           style={{
             width: "1.75rem",
             height: "1.75rem",
@@ -1847,6 +1954,37 @@ export function TimelineCanvas({
               <path d="M1 8s3-5 7-5 7 5 7 5-3 5-7 5-7-5-7-5z" />
               <circle cx="8" cy="8" r="2" />
               {!hoverPreviewEnabled && <path d="M2 2l12 12" />}
+            </svg>
+          </button>
+        )}
+
+        {authors && (
+          <button
+            type="button"
+            onClick={toggleAuthorMarks}
+            title={authorMarksEnabled ? "Hide who worked on what" : "Show who worked on what"}
+            aria-pressed={authorMarksEnabled}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "1.75rem",
+              height: "1.75rem",
+              padding: 0,
+              background: authorMarksEnabled ? "var(--accent-soft)" : "var(--bg-secondary)",
+              border: "none",
+              borderRadius: "0.375rem",
+              color: authorMarksEnabled ? "var(--accent)" : "var(--text-tertiary)",
+              cursor: "pointer",
+              transition: "all 0.15s",
+              marginLeft: "0.25rem",
+              userSelect: "none",
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="8" cy="5.25" r="2.75" />
+              <path d="M2.75 14c.4-2.9 2.4-4.5 5.25-4.5s4.85 1.6 5.25 4.5" />
+              {!authorMarksEnabled && <path d="M2 2l12 12" />}
             </svg>
           </button>
         )}
@@ -1989,7 +2127,7 @@ export function TimelineCanvas({
           })}
 
           {noteEdgesForRender.map((edge, i) => {
-            const note = data.notes?.[edge.noteId];
+            const note = fittedNotes[edge.noteId];
             const node = data.nodes[edge.nodeId];
             if (!note || !node) return null;
             return (
@@ -2043,6 +2181,7 @@ export function TimelineCanvas({
             <TimelineNodeCard
               key={node.id}
               node={node}
+              authors={shownAuthors?.[`paper:${node.paper.openalexId}`]}
               index={i}
               onClick={handleNodeClick}
               groups={groupLabels}
@@ -2073,6 +2212,8 @@ export function TimelineCanvas({
                 <TimelineNoteCard
                   key={note.id}
                   note={note}
+                  authors={shownAuthors?.[`note:${note.id}`]}
+                  textChanges={highlights?.[`note:${note.id}`]?.text}
                   connectedNodeCount={noteConnectionCounts.get(note.id) ?? 0}
                   activeNodeId={activeNodeId}
                   isConnectedToActiveNode={noteIdsConnectedToActiveNode.has(note.id)}
@@ -2080,6 +2221,7 @@ export function TimelineCanvas({
                   onMove={handleMoveNote}
                   onMoveEnd={handleMoveNoteEnd}
                   getZoom={getZoom}
+                  onMeasure={handleMeasureNote}
                   onResize={handleResizeNote}
                   onTextChange={handleNoteTextChange}
                   onKindChange={handleNoteKindChange}
@@ -2094,6 +2236,21 @@ export function TimelineCanvas({
               );
             })}
           </AnimatePresence>
+          {highlights && Object.entries(highlights).map(([key, highlight]) => {
+            const frame = itemFrame(key);
+            return frame && (
+              <div
+                key={key}
+                className={styles.highlight}
+                data-removed={highlight.removed ? "" : undefined}
+                // While stepping through the changes, the one at hand stands out and the rest step back.
+                data-step={focusItem ? (focusItem.key === key ? "current" : "other") : undefined}
+                style={{ ...frame, "--by": highlight.color } as React.CSSProperties}
+              >
+                <span>{highlight.label}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 

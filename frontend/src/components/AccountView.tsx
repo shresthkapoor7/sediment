@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AsciiBackdrop } from "@/components/AsciiBackdrop";
+import { ConnectedApps } from "@/components/ConnectedApps";
 import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { useAuth } from "@/components/AuthProvider";
 import { LogoMark } from "@/components/LogoMark";
@@ -108,6 +109,8 @@ export function AccountView() {
                   </div>
                 ) : <p className={styles.note}>Loading…</p>}
               </section>
+
+              <ConnectedApps key={user.id} />
 
               <section className={styles.card}>
                 <h2>Sessions</h2>

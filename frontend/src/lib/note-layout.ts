@@ -1,10 +1,9 @@
 import { GAP_X, LANE_HEIGHT, LAYOUT_VERSION, LEGACY_PITCH, NODE_DIMENSIONS, PADDING_X, PADDING_Y } from "./layout-constants";
-import { TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT } from "./note-style";
+import { TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MAX_HEIGHT, TIMELINE_NOTE_MIN_HEIGHT } from "./note-style";
 import { TimelineData, TimelineNote, TimelineNode } from "./types";
 
 const NOTE_CLEARANCE = 32;
 const NOTE_MAX_WIDTH = 360;
-const NOTE_MAX_HEIGHT = 390;
 
 interface Rect {
   x: number;
@@ -19,8 +18,8 @@ interface NoteDimensions {
 }
 
 /**
- * Gives generated notes enough room for their text before they ever reach the canvas.
- * This is deliberately deterministic: saved graphs render the same way after a refresh.
+ * Guesses how much room a note needs, to place it clear of other items before it is ever drawn (the server does
+ * this too). On screen a note measures its real height; see TimelineNoteCard.
  */
 export function estimateTimelineNoteDimensions(text: string): NoteDimensions {
   const compactText = text.replace(/[`*_>#\[\]()]/g, "").trim();
@@ -30,7 +29,7 @@ export function estimateTimelineNoteDimensions(text: string): NoteDimensions {
     : characterCount > 180
       ? Math.min(NOTE_MAX_WIDTH, TIMELINE_NOTE_DEFAULT_WIDTH + 28)
       : TIMELINE_NOTE_DEFAULT_WIDTH;
-  const charactersPerLine = Math.max(28, Math.floor((width - 36) / 8.2));
+  const charactersPerLine = Math.max(28, Math.floor((width - 24) / 7.2));
   const estimatedLines = Math.max(
     1,
     compactText.split(/\n+/).reduce(
@@ -39,8 +38,8 @@ export function estimateTimelineNoteDimensions(text: string): NoteDimensions {
     ),
   );
   const height = Math.min(
-    NOTE_MAX_HEIGHT,
-    Math.max(TIMELINE_NOTE_MIN_HEIGHT, 104 + estimatedLines * 23),
+    TIMELINE_NOTE_MAX_HEIGHT,
+    Math.max(TIMELINE_NOTE_MIN_HEIGHT, 88 + estimatedLines * 22),
   );
   return { width, height };
 }

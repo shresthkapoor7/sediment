@@ -1,6 +1,7 @@
 import logging
 import secrets
 import uuid
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
@@ -13,7 +14,13 @@ from ..services.special_notes import (
     format_special_note_storage_quota,
     redact_special_notes_from_shared_graph_data,
 )
+from ..services.canvas_authors import author_of, fold_authors
 from ..models import (
+    CanvasAuthorsResponse,
+    CanvasDetailsResponse,
+    CanvasVersion,
+    CanvasVersionData,
+    CanvasVersionsResponse,
     CommitCanvasOpsRequest,
     CommitCanvasOpsResponse,
     GraphListItem,
@@ -25,6 +32,7 @@ from ..models import (
     SpecialNoteFile,
     SpecialNoteFileListResponse,
     SpecialNoteFileUrl,
+    UpdateCanvasDetailsRequest,
     UpdateGraphRequest,
     UserRecord,
     UserUpsertRequest,
@@ -150,6 +158,28 @@ async def update_graph(graph_id: str, req: UpdateGraphRequest, actor: Actor = De
     return to_graph_record(row)
 
 
+@router.patch("/graphs/{graph_id}/details", response_model=CanvasDetailsResponse)
+async def update_graph_details(graph_id: str, req: UpdateCanvasDetailsRequest, userId: str = Depends(current_actor_id)):
+    """Sets the title, the description or both without touching the rest of the canvas's metadata."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    patch: dict[str, str] = {}
+    if req.title is not None:
+        patch.update(title=req.title, titleSetBy=req.setBy)
+    if req.description is not None:
+        patch.update(description=req.description, descriptionSetBy=req.setBy)
+    if not patch:
+        raise HTTPException(status_code=400, detail="title or description required")
+    try:
+        metadata = await get_db().rpc("update_graph_metadata", {"p_graph_id": graph, "p_user_id": owner, "p_patch": patch})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas details update failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to update the canvas.") from e
+    if not isinstance(metadata, dict):
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasDetailsResponse(title=metadata.get("title") or "", description=metadata.get("description") or "")
+
+
 @router.post("/graphs/{graph_id}/ops/commit", response_model=CommitCanvasOpsResponse)
 async def commit_canvas_ops(graph_id: str, req: CommitCanvasOpsRequest, actor: Actor = Depends(current_actor)):
     """Stores the result of a batch of canvas operations if the canvas is still at `baseVersion`, and logs them.
@@ -164,7 +194,7 @@ async def commit_canvas_ops(graph_id: str, req: CommitCanvasOpsRequest, actor: A
         version = await get_db().rpc("commit_canvas_ops", {
             "p_graph_id": graph, "p_user_id": owner, "p_base_version": req.baseVersion, "p_data": req.data,
             "p_ops": req.ops, "p_actor_kind": actor.kind, "p_actor_id": actor.id, "p_via": via,
-            "p_batch_id": str(req.batchId) if req.batchId else None,
+            "p_batch_id": str(req.batchId) if req.batchId else None, "p_client_id": actor.client_id,
         })
     except SupabaseAPIError as e:
         logger.warning("Canvas commit failed for graph_id=%r", graph_id, exc_info=e)
@@ -174,6 +204,59 @@ async def commit_canvas_ops(graph_id: str, req: CommitCanvasOpsRequest, actor: A
     if not isinstance(version, dict):
         raise HTTPException(status_code=409, detail="The canvas changed; reload and try again.")
     return CommitCanvasOpsResponse(version=int(version["version"]), duplicate=bool(version.get("duplicate")))
+
+
+@router.get("/graphs/{graph_id}/authors", response_model=CanvasAuthorsResponse)
+async def get_graph_authors(graph_id: str, userId: str = Depends(current_actor_id)):
+    """Who added each paper and note, for the marks on the canvas."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        events = await get_db().rpc("canvas_author_events", {"p_graph_id": graph, "p_user_id": owner})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas authors failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load who added what.") from e
+    if events is None:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasAuthorsResponse(items=fold_authors(events, owner))
+
+
+@router.get("/graphs/{graph_id}/versions", response_model=CanvasVersionsResponse)
+async def list_graph_versions(graph_id: str, userId: str = Depends(current_actor_id)):
+    """The canvas's version history, newest first, without the canvases themselves."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        rows = await get_db().rpc("list_canvas_versions", {"p_graph_id": graph, "p_user_id": owner})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas versions failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load the version history.") from e
+    if rows is None:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasVersionsResponse(items=[
+        CanvasVersion(id=row["id"], version=row["version"], startedAt=row["startedAt"], endedAt=row["endedAt"], restoredFrom=row.get("restoredFrom"),
+                      author=author_of(row, owner) if row.get("via") else None)
+        for row in rows
+    ])
+
+
+@router.get("/graphs/{graph_id}/versions/{version_id}", response_model=CanvasVersionData)
+async def get_graph_version(
+    graph_id: str, version_id: int, version: Optional[int] = None, userId: str = Depends(current_actor_id),
+):
+    """The canvas of one version. With `version`, only if it still holds that version of the canvas."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        data = await get_db().rpc("get_canvas_version", {
+            "p_graph_id": graph, "p_user_id": owner, "p_version_id": version_id, "p_version": version,
+        })
+    except SupabaseAPIError as e:
+        logger.warning("Canvas version failed for graph_id=%r version_id=%r", graph_id, version_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load this version.") from e
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=404, detail="version not found")
+    return CanvasVersionData(data=data)
 
 
 @router.post("/graphs/{graph_id}/share", response_model=ShareGraphResponse)

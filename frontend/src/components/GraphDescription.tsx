@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MAX_GRAPH_DESCRIPTION_LENGTH } from "@/lib/canvas-ops";
 
-export const MAX_GRAPH_DESCRIPTION_LENGTH = 500;
 
 interface GraphDescriptionProps {
   description: string;

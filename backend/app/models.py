@@ -558,11 +558,25 @@ class GraphRecord(BaseModel):
     version: int = 0
 
 
+class UpdateCanvasDetailsRequest(StrictRequestModel):
+    """A new title, description or both; a field left out stays as it is."""
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=500)
+    # Who chose it: the in-app agent must not replace what the researcher set (or asked a connected app for).
+    setBy: Literal["user", "agent"] = "user"
+
+
+class CanvasDetailsResponse(BaseModel):
+    title: str
+    description: str
+
+
 class CommitCanvasOpsRequest(StrictRequestModel):
     """A batch of canvas operations already applied to `data` by the canvas reducer (Next.js ops route)."""
     baseVersion: int = Field(ge=0)
     data: dict[str, Any]
-    ops: list[dict[str, Any]] = Field(min_length=1, max_length=200)
+    # The ops route takes 200 and logs an agent's lineage operation as one per change, so there can be more here.
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=2000)
     via: Literal["ui", "agent", "mcp"] = "ui"
     # Same id on a retry: a batch the server already stored is not applied again.
     batchId: Optional[UUID] = None
@@ -571,6 +585,40 @@ class CommitCanvasOpsRequest(StrictRequestModel):
 class CommitCanvasOpsResponse(BaseModel):
     version: int
     duplicate: bool = False
+
+
+class CanvasAuthor(BaseModel):
+    """Who added an item: a person in the app, the in-app agent, or a connected MCP app acting for a person."""
+    via: Literal["ui", "agent", "mcp"]
+    isYou: bool
+    name: Optional[str] = None
+    avatar: Optional[str] = None
+    app: Optional[str] = None
+    isClaude: bool = False
+
+
+class CanvasAuthorsResponse(BaseModel):
+    # Everyone who worked on each item, first to last. Keyed "paper:<openalexId>" or "note:<id>"; items older than
+    # the operation log are absent.
+    items: dict[str, list[CanvasAuthor]]
+
+
+class CanvasVersion(BaseModel):
+    """One stretch of work by one author. `author` is null for what was there before the history began."""
+    id: int
+    version: int  # the canvas version it holds; goes up while its author keeps working
+    startedAt: str
+    endedAt: str
+    restoredFrom: Optional[str] = None
+    author: Optional[CanvasAuthor] = None
+
+
+class CanvasVersionsResponse(BaseModel):
+    items: list[CanvasVersion]  # newest first
+
+
+class CanvasVersionData(BaseModel):
+    data: dict[str, Any]
 
 
 class GraphListItem(BaseModel):

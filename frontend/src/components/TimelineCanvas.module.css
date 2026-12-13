@@ -1,0 +1,7 @@
+/* Marks a change over its paper or note in the version history. */
+.highlight { position: absolute; z-index: 6; border-radius: 10px; outline: 2px solid var(--by); outline-offset: 3px; pointer-events: none; }
+.highlight { transition: opacity .2s, outline-width .2s, box-shadow .2s; }
+.highlight[data-step="other"] { opacity: .3; }
+.highlight[data-step="current"] { z-index: 7; outline-width: 4px; box-shadow: 0 0 0 12px color-mix(in srgb, var(--by) 22%, transparent); }
+.highlight > span { position: absolute; left: -5px; bottom: calc(100% + 8px); max-width: calc(100% + 10px); padding: 2px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; background: var(--by); color: var(--bg-primary); font: 600 11px/16px var(--font-sans), sans-serif; }
+.highlight[data-removed] { outline-style: dashed; background: color-mix(in srgb, var(--bg-canvas) 62%, transparent); }

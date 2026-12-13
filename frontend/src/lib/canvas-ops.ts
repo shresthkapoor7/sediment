@@ -19,16 +19,23 @@ type Locked = { lockedOpenalexIds?: string[] };
  * resolves the id from it. An op whose paper is gone does nothing.
  */
 export type PaperRefs = { paperRef?: string; connectRef?: string };
-export type CanvasOp =
+/** `id` is given by the browser, for a later undo to refer to. */
+export type CanvasOp = { id?: string } & (
   | (TimelineGraphAction & Locked & PaperRefs)
   | ({ type: "lineage_changes"; changes: LineageChange[] } & Locked)
   | { type: "note_changes"; changes: TimelineNoteChange[] }
   | { type: "node_color_changes"; changes: TimelineNodeColorChange[] }
-  /** Undo and redo put back a whole earlier state of the canvas. */
-  | { type: "restore"; data: TimelineData };
+  /** Undo, redo and the version history put back a whole earlier state. For a version, `restoredFrom`
+   *  is its time. For undo and redo, `to` says which state it was, so items get back the authors they had: the id of
+   *  the last op in it that changed authors, or "v:<version>" for the canvas as it was loaded. */
+  | { type: "restore"; data: TimelineData; restoredFrom?: string; to?: string }
+);
 export type CanvasOpSource = "ui" | "agent" | "mcp";
 
 export const MAX_OPS_PER_COMMIT = 200;
+/** How many the backend takes once lineage operations are split up (`CommitCanvasOpsRequest.ops`). */
+const MAX_LOGGED_OPS = 2000;
+export const MAX_GRAPH_DESCRIPTION_LENGTH = 500;
 
 // Boundary validation: ops arrive as JSON from the browser, so check every field the reducer reads.
 type Obj = Record<string, unknown>;
@@ -38,6 +45,8 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const optStr = (v: unknown) => v === undefined || isStr(v);
 const optNodeId = (v: unknown) => v === undefined || v === null || isNum(v);
 const strArr = (v: unknown) => Array.isArray(v) && v.every(isStr);
+// Read by the database as a timestamp, so only the full ISO form.
+const isTimestamp = (v: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/.test(v) && !Number.isNaN(Date.parse(v));
 const arrOf = (v: unknown, item: (x: unknown) => boolean) => Array.isArray(v) && v.every(item);
 const isNote = (v: unknown) => isObj(v) && isStr(v.id) && isNum(v.x) && isNum(v.y);
 const isPaper = (v: unknown) => isObj(v) && isStr(v.openalexId);
@@ -71,16 +80,23 @@ const VALIDATORS: Record<CanvasOp["type"], (op: Obj) => boolean> = {
   note_changes: (o) => arrOf(o.changes, (c) => isObj(c) && Array.isArray(c.createdNotes) && Array.isArray(c.updatedNotes)
     && strArr(c.deletedNoteIds) && Array.isArray(c.connections) && Array.isArray(c.disconnections)),
   node_color_changes: (o) => arrOf(o.changes, (c) => isObj(c) && isStr(c.paperId) && (c.borderColor === null || isStr(c.borderColor))),
-  restore: (o) => isTimelineData(o.data),
+  restore: (o) => isTimelineData(o.data) && (o.restoredFrom === undefined || (isStr(o.restoredFrom) && isTimestamp(o.restoredFrom)))
+    && optStr(o.to),
 };
 
 /** Checks the op's type and every field the reducer relies on. The reducer ignores ops that point at missing items. */
 export function isCanvasOp(value: unknown): value is CanvasOp {
   if (!isObj(value) || !isStr(value.type) || !Object.hasOwn(VALIDATORS, value.type)) return false;
-  if (!optStr(value.paperRef) || !optStr(value.connectRef)) return false;
+  if (!optStr(value.id) || !optStr(value.paperRef) || !optStr(value.connectRef)) return false;
   if (value.lockedOpenalexIds !== undefined && !strArr(value.lockedOpenalexIds)) return false;
   return VALIDATORS[value.type as CanvasOp["type"]](value);
 }
+
+const ITEM_OPS = new Set<CanvasOp["type"]>([
+  "add_paper", "add_note", "add_notes", "lineage_changes", "note_changes", "delete_node", "delete_note", "restore",
+]);
+/** Whether the op can change who an item is credited to: adding, removing or rewriting, not moving or recolouring. */
+export const changesAuthors = (op: CanvasOp) => ITEM_OPS.has(op.type) || (op.type === "update_note" && op.patch.text !== undefined);
 
 const openalexOf = (data: TimelineData, nodeId: number | null | undefined) =>
   nodeId == null ? undefined : data.nodes[nodeId]?.paper.openalexId;
@@ -129,6 +145,46 @@ export function applyCanvasOp(data: TimelineData, input: CanvasOp): TimelineData
 
 export function applyCanvasOps(data: TimelineData, ops: CanvasOp[]): TimelineData {
   return ops.reduce(applyCanvasOp, data);
+}
+
+const bareId = (openalexId: string) => openalexId.slice(openalexId.lastIndexOf("/") + 1).toUpperCase();
+
+type LineageOp = Extract<CanvasOp, { type: "lineage_changes" }>;
+
+/** One operation per change, so the log keeps their order: a paper removed and then added again is new. */
+function effectiveLineage(data: TimelineData, op: LineageOp): LineageOp[] {
+  let current = data;
+  return op.changes.map((change) => {
+    // A change removes first and adds after, so look at what its removals alone leave.
+    const removed = applyCanvasOp(current, { ...op, changes: [{ ...change, addedPapers: [], edges: [], groups: undefined }] });
+    const left = new Set(Object.values(removed.nodes).map((node) => bareId(node.paper.openalexId)));
+    const single = { ...op, changes: [{ ...change, removedPaperIds: change.removedPaperIds.filter((id) => !left.has(bareId(id))) }] };
+    current = applyCanvasOp(current, single);
+    return single;
+  });
+}
+
+/**
+ * Applies `ops` and returns them as they took effect, for the log: without the ones that did nothing, and without
+ * removals the canvas refused (its root and locked papers stay), so nobody is logged as removing what is still there.
+ */
+export function applyAndTrimCanvasOps(data: TimelineData, ops: CanvasOp[]): { data: TimelineData; ops: CanvasOp[] } {
+  const effective: CanvasOp[] = [];
+  let current = data;
+  for (const [index, op] of ops.entries()) {
+    const next = applyCanvasOp(current, op);
+    if (next === current) continue;
+    const before = current;
+    current = next;
+    if (op.type === "lineage_changes") {
+      const split = effectiveLineage(before, op);
+      // Too many to log one by one, with room for the rest: keep them together rather than have the save refused.
+      const fits = effective.length + split.length + (ops.length - index - 1) <= MAX_LOGGED_OPS;
+      if (fits) effective.push(...split);
+      else effective.push({ ...op, changes: split.flatMap((single) => single.changes) });
+    } else effective.push(op);
+  }
+  return { data: current, ops: effective };
 }
 
 /** What a canvas looks like once loaded: older saves get their notes re-laid out, in the browser and server alike. */

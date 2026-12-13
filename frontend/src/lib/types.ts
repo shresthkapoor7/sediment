@@ -64,6 +64,8 @@ export interface TimelineNote {
   y: number;
   width?: number;
   height?: number;
+  /** The researcher dragged the height; otherwise a text note is as tall as its text. */
+  fixedHeight?: boolean;
   color?: "paper" | "amber" | "blue" | "green" | "rose";
   specialNote?: SpecialNoteFile;
   createdAt?: string;
@@ -365,6 +367,8 @@ export interface TimelineData {
   expansions: Expansion[];
   /** Which card size and spacing the stored positions were laid out with. */
   layoutVersion?: number;
+  /** How far everything has been slid in all to keep the board clear of its origin. Tells sliding from moving. */
+  boardShift?: { x: number; y: number };
   traceSummary?: TraceSummary;
   traceEvidence?: TraceEvidence;
 }
@@ -429,6 +433,31 @@ export interface SavedGraph {
   updatedAt: string;
   /** Counts changes to `data`; canvas operations are committed against it. */
   version?: number;
+}
+
+/** Who added a paper or note: a person in the app, the in-app agent, or a connected MCP app acting for a person. */
+export interface CanvasAuthor {
+  via: "ui" | "agent" | "mcp";
+  isYou: boolean;
+  name?: string | null;
+  avatar?: string | null;
+  app?: string | null;
+  isClaude?: boolean;
+}
+
+/** Everyone who worked on each item, first to last. Keyed "paper:<openalexId>" or "note:<id>". */
+export type CanvasAuthors = Record<string, CanvasAuthor[]>;
+
+/** One stretch of work on a canvas by one author; null for what was there before its history began. */
+export interface CanvasVersion {
+  id: number;
+  /** The canvas version it holds; goes up while its author keeps working. */
+  version: number;
+  startedAt: string;
+  endedAt: string;
+  /** The time of the version this one put back. */
+  restoredFrom?: string | null;
+  author: CanvasAuthor | null;
 }
 
 export interface SavedGraphListItem {

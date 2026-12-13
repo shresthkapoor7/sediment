@@ -16,6 +16,8 @@ import { whenIdle } from "@/lib/when-idle";
 
 // The graph view is never shown on the landing page — load its
 // chunks (which pull in the chat panel, paper reader, react-markdown and KaTeX) on demand.
+const VersionHistory = dynamic(() => import("@/components/VersionHistory").then((mod) => mod.VersionHistory), { ssr: false });
+const RestoredToast = dynamic(() => import("@/components/VersionHistory").then((mod) => mod.RestoredToast), { ssr: false });
 const TimelineCanvas = dynamic(
   () => import("@/components/TimelineCanvas").then((mod) => mod.TimelineCanvas),
   { ssr: false },
@@ -24,6 +26,7 @@ import {
   APIError,
   APP_VERSION,
   createSavedGraph,
+  fetchCanvasAuthors,
   postCanvasOps,
   fetchSavedGraph,
   fetchUsage,
@@ -31,6 +34,7 @@ import {
   LAST_GRAPH_ID_KEY,
   registerAnonymousUser,
   shareGraph,
+  updateCanvasDetails,
   updateSavedGraph,
 } from "@/lib/api";
 import { useHoverPreviewToggle } from "@/lib/hover-preview";
@@ -39,9 +43,10 @@ import { LandingDemo } from "@/components/LandingDemo";
 import { upgradeLegacyTimelineNoteLayout } from "@/lib/note-layout";
 import { applyTimelineGraphAction } from "@/lib/timeline-actions";
 import { useAuth } from "@/components/AuthProvider";
-import { applyCanvasOp, applyCanvasOps, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
+import { applyAndTrimCanvasOps, applyCanvasOp, changesAuthors, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
 import {
+  CanvasAuthors,
   CanvasDetailsChange,
   GraphPaper,
   LineageChange,
@@ -96,14 +101,35 @@ export default function Home() {
   // The queue belongs to one canvas (opsGraphRef); opening another canvas starts a new queue, and a flush that
   // finishes after that leaves the new canvas alone. Entries keep their batch id once sent, so a resend after a
   // failed request is recognised by the server and not applied twice.
+  // Who added what, read from the server's log: again whenever a save may have added, removed or merged in items.
+  const [canvasAuthors, setCanvasAuthors] = useState<{ graphId: string; items: CanvasAuthors } | null>(null);
+  const [authorsRevision, setAuthorsRevision] = useState(0);
+  useEffect(() => {
+    if (!graphId) return;
+    let active = true;
+    fetchCanvasAuthors(graphId)
+      .then((items) => { if (active) setCanvasAuthors({ graphId, items }); })
+      .catch(() => undefined); // The marks are extra; the canvas works without them.
+    return () => { active = false; };
+  }, [graphId, authorsRevision]);
   const pendingOpsRef = useRef<{ op: CanvasOp; via: CanvasOpSource; batchId?: string }[]>([]);
   const opsGraphRef = useRef<string | null>(null);
+  // Which state of the log each canvas is (see `to` of the restore op), so undo can say what it goes back to. One
+  // that isn't here came from the server, at the version it was loaded with.
+  const stateIdsRef = useRef(new WeakMap<TimelineData, string>());
+  const stateIdOf = useCallback((data: TimelineData) => {
+    const id = stateIdsRef.current.get(data) ?? `v:${graphVersionRef.current}`;
+    stateIdsRef.current.set(data, id);
+    return id;
+  }, []);
   const flushRef = useRef<{ graphId: string; promise: Promise<void> } | null>(null);
   const saveStateTimeoutRef = useRef<number | null>(null);
   const graphTitleInputRef = useRef<HTMLInputElement | null>(null);
   const graphTitleRef = useRef("");
   const [graphDescription, setGraphDescription] = useState("");
   const graphDescriptionRef = useRef("");
+  // What the agent named or described a canvas and the server hasn't confirmed: sent again with the next save.
+  const unsavedDetailsRef = useRef<{ graphId: string; title?: string; description?: string } | null>(null);
   // The canvas the latest description save was made for.
   const savingForGraphRef = useRef<string | null>(null);
   // Each description save gets a number; only the newest save may update the screen when it finishes.
@@ -274,10 +300,13 @@ export default function Home() {
         pendingOpsRef.current = pendingOpsRef.current.slice(batch.length);
         const expected = graphVersionRef.current + (result.changed ? 1 : 0);
         graphVersionRef.current = result.version;
+        if (result.version !== expected || batch.some((entry) => changesAuthors(entry.op))) setAuthorsRevision((n) => n + 1);
         // Someone else changed the canvas (also when our ops turned out to be no-ops against their state):
         // adopt the server's canvas and re-apply what is still queued.
         if (result.version !== expected) {
-          const rebased = applyCanvasOps(result.data, pendingOpsRef.current.map((entry) => entry.op));
+          const { data: rebased, ops: effective } = applyAndTrimCanvasOps(result.data, pendingOpsRef.current.map((entry) => entry.op));
+          // Named after a queued edit only if it still does something here: one that doesn't is never logged.
+          stateIdsRef.current.set(rebased, effective.findLast(changesAuthors)?.id ?? `v:${result.version}`);
           timelineDataRef.current = rebased;
           setTimelineData(rebased);
         }
@@ -296,6 +325,25 @@ export default function Home() {
     while (opsGraphRef.current === forGraphId && pendingOpsRef.current.length);
   }, [flushOnce]);
 
+  const saveAgentDetails = useCallback(async (forGraphId: string) => {
+    const unsaved = unsavedDetailsRef.current;
+    if (unsaved?.graphId !== forGraphId || opsGraphRef.current !== forGraphId) return;
+    // Only what is still on screen: anything the researcher typed since wins.
+    const title = unsaved.title === graphTitleRef.current ? unsaved.title : undefined;
+    const description = unsaved.description === graphDescriptionRef.current ? unsaved.description : undefined;
+    if (title === undefined && description === undefined) return;
+    await updateCanvasDetails(forGraphId, {
+      ...(title !== undefined ? { title } : {}), ...(description !== undefined ? { description } : {}), setBy: "agent",
+    });
+    const now = unsavedDetailsRef.current; // the agent may have changed them again meanwhile
+    if (now?.graphId !== forGraphId) return;
+    unsavedDetailsRef.current = {
+      graphId: forGraphId,
+      title: now.title === title ? undefined : now.title,
+      description: now.description === description ? undefined : now.description,
+    };
+  }, []);
+
   const scheduleGraphUpdate = useCallback(
     (nextData: TimelineData, nextQuery: string) => {
       if (!graphId || !userId) return;
@@ -311,13 +359,14 @@ export default function Home() {
 
       saveTimeoutRef.current = window.setTimeout(() => {
         void flushCanvasOps(graphId)
-          // The canvas data went as operations; the title, query and counts still go as one small update.
+          // The canvas data went as operations, which also update the paper count. The title and description are
+          // only sent when they are edited here: this tab's copy may be older than one saved elsewhere.
           .then(() => updateSavedGraph(graphId, {
             userId,
             query: nextQuery,
             seedPaperId: selectedSeedOpenalexId ?? nextData.nodes[nextData.rootId]?.paper.openalexId ?? null,
-            metadata: buildMetadata(nextQuery, nextData, graphTitleRef.current || nextQuery),
           }))
+          .then(() => saveAgentDetails(graphId))
           .then(() => {
             setSaveState("saved");
             saveStateTimeoutRef.current = window.setTimeout(() => {
@@ -329,7 +378,7 @@ export default function Home() {
           });
       }, 700);
     },
-    [buildMetadata, flushCanvasOps, graphId, selectedSeedOpenalexId, userId],
+    [flushCanvasOps, graphId, saveAgentDetails, selectedSeedOpenalexId, userId],
   );
 
   const canEditGraphTitle = Boolean(
@@ -387,10 +436,7 @@ export default function Home() {
     setSaveState("saving");
     isSavingGraphTitleRef.current = true;
 
-    void updateSavedGraph(graphId, {
-      userId,
-      metadata: buildMetadata(searchedQuery, timelineData, nextTitle),
-    })
+    void updateCanvasDetails(graphId, { title: nextTitle, setBy: "user" })
       .then(() => {
         setSaveState("saved");
         saveStateTimeoutRef.current = window.setTimeout(() => {
@@ -408,13 +454,11 @@ export default function Home() {
         isSavingGraphTitleRef.current = false;
       });
   }, [
-    buildMetadata,
     canEditGraphTitle,
     cancelGraphTitleEdit,
     graphId,
     graphTitle,
     graphTitleDraft,
-    searchedQuery,
     timelineData,
     userId,
   ]);
@@ -432,10 +476,7 @@ export default function Home() {
     descriptionSetByRef.current = "user";
     setDescriptionSetBy("user");
     setSaveState("saving");
-    void updateSavedGraph(graphId, {
-      userId,
-      metadata: buildMetadata(searchedQuery, timelineData, graphTitleRef.current || searchedQuery),
-    })
+    void updateCanvasDetails(graphId, { description: next, setBy: "user" })
       .then(() => {
         if (!ownsScreen()) return;
         setSaveState("saved");
@@ -450,7 +491,7 @@ export default function Home() {
         setDescriptionSetBy(previousSetBy);
         setSaveState("error");
       });
-  }, [buildMetadata, graphId, searchedQuery, timelineData, userId]);
+  }, [graphId, timelineData, userId]);
 
 
   // A new canvas starts empty. The query becomes the first message to the agent, which decides with
@@ -613,12 +654,15 @@ export default function Home() {
       const next = applyCanvasOp(current, op);
       if (next === current) return;
       if (history) recordHistory(current, history);
-      pendingOpsRef.current.push({ op: withPaperRefs(current, op), via });
+      const id = crypto.randomUUID();
+      const currentId = stateIdOf(current); // always, so a loaded canvas is named while its version is the one it has
+      stateIdsRef.current.set(next, changesAuthors(op) ? id : currentId);
+      pendingOpsRef.current.push({ op: { ...withPaperRefs(current, op), id }, via });
       timelineDataRef.current = next;
       setTimelineData(next);
       scheduleGraphUpdate(next, searchedQuery);
     },
-    [recordHistory, scheduleGraphUpdate, searchedQuery],
+    [recordHistory, scheduleGraphUpdate, searchedQuery, stateIdOf],
   );
 
   // Each canvas has its own history.
@@ -627,13 +671,15 @@ export default function Home() {
     clearHistory();
   }, [graphId, clearHistory]);
 
-  const showHistoryResult = useCallback((next: TimelineData | null) => {
+  const showHistoryResult = useCallback((next: TimelineData | null, restoredFrom?: string) => {
     if (!next) return;
-    pendingOpsRef.current.push({ op: { type: "restore", data: next }, via: "ui" });
+    const id = crypto.randomUUID();
+    if (restoredFrom) stateIdsRef.current.set(next, id);
+    pendingOpsRef.current.push({ op: { type: "restore", data: next, id, ...(restoredFrom ? { restoredFrom } : { to: stateIdOf(next) }) }, via: "ui" });
     timelineDataRef.current = next;
     setTimelineData(next);
     scheduleGraphUpdate(next, searchedQuery);
-  }, [scheduleGraphUpdate, searchedQuery]);
+  }, [scheduleGraphUpdate, searchedQuery, stateIdOf]);
 
   const handleUndo = useCallback((steps = 1) => {
     const current = timelineDataRef.current;
@@ -645,7 +691,24 @@ export default function Home() {
     if (current) showHistoryResult(redoHistory(current, steps));
   }, [redoHistory, showHistoryResult]);
 
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const closeVersions = useCallback(() => setVersionsOpen(false), []);
+  const [restoredAt, setRestoredAt] = useState<string | null>(null);
+  const clearRestoredAt = useCallback(() => setRestoredAt(null), []);
+  // What is still on its way to the server belongs in the history too.
+  const saveBeforeHistory = useCallback(async () => { if (graphId) await flushCanvasOps(graphId); }, [flushCanvasOps, graphId]);
+  const handleRestoreVersion = useCallback((data: TimelineData, versionTime: string) => {
+    const current = timelineDataRef.current;
+    if (!current) return;
+    stateIdOf(current); // named now, for undoing the restore
+    recordHistory(current, { label: "Restored an earlier version" });
+    showHistoryResult(data, versionTime);
+    setVersionsOpen(false);
+    setRestoredAt(versionTime);
+  }, [recordHistory, showHistoryResult, stateIdOf]);
+
   useEffect(() => {
+    if (versionsOpen) return; // undo would change the canvas behind the history
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
@@ -659,42 +722,39 @@ export default function Home() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleRedo, handleUndo]);
+  }, [handleRedo, handleUndo, versionsOpen]);
 
   // The agent named or described the canvas. Its instructions keep it off anything the researcher set unless
   // they ask, which is also why this cannot block it: "rename this canvas" has to work.
   const handleAgentCanvasDetails = useCallback((details: CanvasDetailsChange) => {
-    const current = timelineDataRef.current;
-    if (!graphId || !userId || !current) return;
+    if (!graphId || !userId || !timelineDataRef.current) return;
     const title = details.title?.trim();
     const description = details.description?.trim();
-    let changed = false;
+    let unsaved = unsavedDetailsRef.current?.graphId === graphId ? unsavedDetailsRef.current : { graphId };
     if (title && title !== graphTitleRef.current) {
       graphTitleRef.current = title;
       setGraphTitle(title);
       titleSetByRef.current = "agent";
       setTitleSetBy("agent");
-      changed = true;
+      unsaved = { ...unsaved, title };
     }
     if (description && description !== graphDescriptionRef.current) {
       graphDescriptionRef.current = description;
       setGraphDescription(description);
       descriptionSetByRef.current = "agent";
       setDescriptionSetBy("agent");
-      changed = true;
+      unsaved = { ...unsaved, description };
     }
-    if (!changed) return;
+    unsavedDetailsRef.current = unsaved;
+    if (unsaved.title === undefined && unsaved.description === undefined) return;
     setSaveState("saving");
-    void updateSavedGraph(graphId, {
-      userId,
-      metadata: buildMetadata(searchedQuery, current, graphTitleRef.current || searchedQuery),
-    })
+    void saveAgentDetails(graphId)
       .then(() => {
         setSaveState("saved");
         saveStateTimeoutRef.current = window.setTimeout(() => setSaveState("idle"), 1800);
       })
       .catch(() => setSaveState("error"));
-  }, [buildMetadata, graphId, searchedQuery, userId]);
+  }, [graphId, saveAgentDetails, userId]);
 
   const canvasDetails = useMemo(() => ({
     title: graphTitle || searchedQuery,
@@ -798,6 +858,7 @@ export default function Home() {
       setGraphTitleDraft={setGraphTitleDraft}
       handleReset={handleReset}
       handleExport={handleExport}
+      onOpenVersionHistory={graphId && canEditGraphTitle ? () => setVersionsOpen(true) : undefined}
       handleShare={handleShare}
       handleToggleGlobalChat={handleToggleGlobalChat}
       startGraphTitleEdit={startGraphTitleEdit}
@@ -987,6 +1048,7 @@ export default function Home() {
             >
               <TimelineCanvas
                 data={timelineData!}
+                authors={canvasAuthors?.graphId === graphId ? canvasAuthors?.items : undefined}
                 onGraphAction={handleTimelineGraphAction}
                 onLineageChanges={handleTimelineLineageChanges}
                 onNoteChanges={handleTimelineNoteChanges}
@@ -1011,6 +1073,17 @@ export default function Home() {
           )}
         </AnimatePresence>
       </div>
+      {versionsOpen && graphId && timelineData && (
+        <VersionHistory
+          key={graphId}
+          graphId={graphId}
+          current={timelineData}
+          beforeLoad={saveBeforeHistory}
+          onRestore={handleRestoreVersion}
+          onClose={closeVersions}
+        />
+      )}
+      {restoredAt && <RestoredToast key={restoredAt} time={restoredAt} onDone={clearRestoredAt} />}
     </div>
   );
 }
