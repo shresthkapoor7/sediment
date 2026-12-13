@@ -8,6 +8,7 @@ import { DETAIL_PANEL_DEFAULT_WIDTH, DETAIL_PANEL_MAX_WIDTH, DETAIL_PANEL_MIN_WI
 import { TIMELINE_MOBILE_BREAKPOINT_PX } from "@/lib/hover-preview";
 
 const MINIMAP_STORAGE_KEY = "sediment:minimap-enabled";
+const AUTHORS_STORAGE_KEY = "sediment:author-marks-enabled";
 import { CanvasAuthors, CanvasDetails, CanvasDetailsChange, TimelineData, ChatSuggestion, GraphPaper, PaperAccessResponse, PaperContentResponse, TimelineNode, PaperChatStreamEvent, TimelineGraphAction, NodeBorderColor, TimelineNote, LineageChange, TimelineNodeColorChange, TimelineNoteChange, SpecialNoteFile, SpecialNoteFileListResponse } from "@/lib/types";
 import { NODE_BORDER_COLOR_OPTIONS } from "@/lib/node-style";
 import { SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote } from "@/lib/note-style";
@@ -154,6 +155,7 @@ export function TimelineCanvas({
 
   const [zoomDisplay, setZoomDisplay] = useState(1);
   const [minimapEnabled, setMinimapEnabled] = useState(true);
+  const [authorMarksEnabled, setAuthorMarksEnabled] = useState(true);
   const viewListenersRef = useRef(new Set<() => void>());
   const [addPaperOpen, setAddPaperOpen] = useState(false);
   const [agentMentionRequest, setAgentMentionRequest] = useState<{ paperId: string; nonce: number; quote?: string } | null>(null);
@@ -456,8 +458,9 @@ export function TimelineCanvas({
         // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate the persisted minimap preference.
         setMinimapEnabled(false);
       }
+      if (window.localStorage.getItem(AUTHORS_STORAGE_KEY) === "false") setAuthorMarksEnabled(false);
     } catch {
-      // Storage can be blocked; the minimap just stays on.
+      // Storage can be blocked; both just stay on.
     }
   }, []);
 
@@ -471,6 +474,16 @@ export function TimelineCanvas({
       return !value;
     });
   }, []);
+
+  const toggleAuthorMarks = () => {
+    const next = !authorMarksEnabled;
+    setAuthorMarksEnabled(next);
+    try {
+      window.localStorage.setItem(AUTHORS_STORAGE_KEY, String(next));
+    } catch {
+      // Not persisting is fine.
+    }
+  };
 
   const subscribeToView = useCallback((listener: () => void) => {
     viewListenersRef.current.add(listener);
@@ -857,6 +870,7 @@ export function TimelineCanvas({
 
   const nodeArray = Object.values(data.nodes);
   const noteArray = allNotes;
+  const shownAuthors = authorMarksEnabled ? authors : undefined;
   const specialNotes = useMemo(
     () => Object.values(data.notes ?? {}).filter((note) => isSpecialNote(note) && Boolean(note.specialNote)),
     [data.notes],
@@ -1864,6 +1878,38 @@ export function TimelineCanvas({
           </button>
         )}
 
+        {authors && (
+          <button
+            type="button"
+            className="hide-mobile"
+            onClick={toggleAuthorMarks}
+            title={authorMarksEnabled ? "Hide who added what" : "Show who added what"}
+            aria-pressed={authorMarksEnabled}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "1.75rem",
+              height: "1.75rem",
+              padding: 0,
+              background: authorMarksEnabled ? "var(--accent-soft)" : "var(--bg-secondary)",
+              border: "none",
+              borderRadius: "0.375rem",
+              color: authorMarksEnabled ? "var(--accent)" : "var(--text-tertiary)",
+              cursor: "pointer",
+              transition: "all 0.15s",
+              marginLeft: "0.25rem",
+              userSelect: "none",
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="8" cy="5.25" r="2.75" />
+              <path d="M2.75 14c.4-2.9 2.4-4.5 5.25-4.5s4.85 1.6 5.25 4.5" />
+              {!authorMarksEnabled && <path d="M2 2l12 12" />}
+            </svg>
+          </button>
+        )}
+
         <button
           type="button"
           className="hide-mobile"
@@ -2056,7 +2102,7 @@ export function TimelineCanvas({
             <TimelineNodeCard
               key={node.id}
               node={node}
-              addedBy={authors?.[`paper:${node.paper.openalexId}`]}
+              addedBy={shownAuthors?.[`paper:${node.paper.openalexId}`]}
               index={i}
               onClick={handleNodeClick}
               groups={groupLabels}
@@ -2087,7 +2133,7 @@ export function TimelineCanvas({
                 <TimelineNoteCard
                   key={note.id}
                   note={note}
-                  addedBy={authors?.[`note:${note.id}`]}
+                  addedBy={shownAuthors?.[`note:${note.id}`]}
                   connectedNodeCount={noteConnectionCounts.get(note.id) ?? 0}
                   activeNodeId={activeNodeId}
                   isConnectedToActiveNode={noteIdsConnectedToActiveNode.has(note.id)}
