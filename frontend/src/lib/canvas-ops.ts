@@ -144,6 +144,19 @@ export function applyCanvasOps(data: TimelineData, ops: CanvasOp[]): TimelineDat
 
 const bareId = (openalexId: string) => openalexId.slice(openalexId.lastIndexOf("/") + 1).toUpperCase();
 
+/** One operation per change, so the log keeps their order: a paper removed and then added again is new. */
+function effectiveLineage(data: TimelineData, op: Extract<CanvasOp, { type: "lineage_changes" }>): CanvasOp[] {
+  let current = data;
+  return op.changes.map((change) => {
+    // A change removes first and adds after, so look at what its removals alone leave.
+    const removed = applyCanvasOp(current, { ...op, changes: [{ ...change, addedPapers: [], edges: [], groups: undefined }] });
+    const left = new Set(Object.values(removed.nodes).map((node) => bareId(node.paper.openalexId)));
+    const single = { ...op, changes: [{ ...change, removedPaperIds: change.removedPaperIds.filter((id) => !left.has(bareId(id))) }] };
+    current = applyCanvasOp(current, single);
+    return single;
+  });
+}
+
 /**
  * Applies `ops` and returns them as they took effect, for the log: without the ones that did nothing, and without
  * removals the canvas refused (its root and locked papers stay), so nobody is logged as removing what is still there.
@@ -154,16 +167,10 @@ export function applyAndTrimCanvasOps(data: TimelineData, ops: CanvasOp[]): { da
   for (const op of ops) {
     const next = applyCanvasOp(current, op);
     if (next === current) continue;
+    const before = current;
     current = next;
-    if (op.type !== "lineage_changes" || op.changes.every((change) => !change.removedPaperIds.length)) {
-      effective.push(op);
-      continue;
-    }
-    const left = new Set(Object.values(next.nodes).map((node) => bareId(node.paper.openalexId)));
-    effective.push({
-      ...op,
-      changes: op.changes.map((change) => ({ ...change, removedPaperIds: change.removedPaperIds.filter((id) => !left.has(bareId(id))) })),
-    });
+    if (op.type === "lineage_changes") effective.push(...effectiveLineage(before, op));
+    else effective.push(op);
   }
   return { data: current, ops: effective };
 }

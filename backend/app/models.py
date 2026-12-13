@@ -573,7 +573,8 @@ class CommitCanvasOpsRequest(StrictRequestModel):
     """A batch of canvas operations already applied to `data` by the canvas reducer (Next.js ops route)."""
     baseVersion: int = Field(ge=0)
     data: dict[str, Any]
-    ops: list[dict[str, Any]] = Field(min_length=1, max_length=200)
+    # The ops route takes 200 and logs an agent's lineage operation as one per change, so there can be more here.
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=2000)
     via: Literal["ui", "agent", "mcp"] = "ui"
     # Same id on a retry: a batch the server already stored is not applied again.
     batchId: Optional[UUID] = None
