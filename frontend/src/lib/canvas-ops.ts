@@ -140,5 +140,31 @@ export function applyCanvasOps(data: TimelineData, ops: CanvasOp[]): TimelineDat
   return ops.reduce(applyCanvasOp, data);
 }
 
+const bareId = (openalexId: string) => openalexId.slice(openalexId.lastIndexOf("/") + 1).toUpperCase();
+
+/**
+ * Applies `ops` and returns them as they took effect, for the log: without the ones that did nothing, and without
+ * removals the canvas refused (its root and locked papers stay), so nobody is logged as removing what is still there.
+ */
+export function applyAndTrimCanvasOps(data: TimelineData, ops: CanvasOp[]): { data: TimelineData; ops: CanvasOp[] } {
+  const effective: CanvasOp[] = [];
+  let current = data;
+  for (const op of ops) {
+    const next = applyCanvasOp(current, op);
+    if (next === current) continue;
+    current = next;
+    if (op.type !== "lineage_changes" || op.changes.every((change) => !change.removedPaperIds.length)) {
+      effective.push(op);
+      continue;
+    }
+    const left = new Set(Object.values(next.nodes).map((node) => bareId(node.paper.openalexId)));
+    effective.push({
+      ...op,
+      changes: op.changes.map((change) => ({ ...change, removedPaperIds: change.removedPaperIds.filter((id) => !left.has(bareId(id))) })),
+    });
+  }
+  return { data: current, ops: effective };
+}
+
 /** What a canvas looks like once loaded: older saves get their notes re-laid out, in the browser and server alike. */
 export const loadCanvasData = upgradeLegacyTimelineNoteLayout;

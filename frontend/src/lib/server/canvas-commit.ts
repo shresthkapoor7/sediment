@@ -1,5 +1,5 @@
 import { getBackendBaseUrl } from "@/app/api/_lib/backend-proxy";
-import { applyCanvasOps, loadCanvasData, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
+import { applyAndTrimCanvasOps, loadCanvasData, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
 import type { TimelineData } from "@/lib/types";
 
 // Each attempt reads the canvas, applies the ops and commits against the version it read. A 409 means another
@@ -29,13 +29,13 @@ export async function commitCanvasOps(
     const graph = await current.json() as { data: TimelineData; version: number };
 
     const loaded = loadCanvasData(graph.data);
-    const data = applyCanvasOps(loaded, ops);
+    const { data, ops: effective } = applyAndTrimCanvasOps(loaded, ops);
     if (data === loaded) return { ok: true, version: graph.version, data, changed: false };
 
     const commit = await fetch(`${base}/ops/commit`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...identity },
-      body: JSON.stringify({ baseVersion: graph.version, data, ops, via, batchId: id }),
+      body: JSON.stringify({ baseVersion: graph.version, data, ops: effective, via, batchId: id }),
       cache: "no-store",
     }).catch(() => null);
     if (!commit) return { ok: false, status: 502, detail: "Backend service is unavailable." };
