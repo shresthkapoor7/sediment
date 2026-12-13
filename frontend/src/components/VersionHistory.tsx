@@ -184,10 +184,13 @@ export function VersionHistory({ graphId, current, beforeLoad, onRestore, onClos
     const key = step && shown ? Object.keys(shown.diff.changes)[step.index] : undefined;
     return step && key ? { key, nonce: step.nonce } : null;
   }, [shown, step]);
-  const go = (by: 1 | -1) => setStep((now) => ({
-    index: now ? (now.index + by + changeKeys.length) % changeKeys.length : by === 1 ? 0 : changeKeys.length - 1,
-    nonce: (now?.nonce ?? 0) + 1,
-  }));
+  const go = (by: 1 | -1) => {
+    setHighlighting(true); // the change being stepped to has to be marked
+    setStep((now) => ({
+      index: now ? (now.index + by + changeKeys.length) % changeKeys.length : by === 1 ? 0 : changeKeys.length - 1,
+      nonce: (now?.nonce ?? 0) + 1,
+    }));
+  };
 
   const newest = viewing?.[0];
   const ready = newest && shown?.id === newest.id && !failed;

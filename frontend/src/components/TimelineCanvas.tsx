@@ -932,10 +932,37 @@ export function TimelineCanvas({
   useEffect(() => {
     const frame = focusItem && itemFrame(focusItem.key);
     if (!frame) return;
+    const el = containerRef.current;
+    if (!el) return;
+    const from = { ...panRef.current, zoom: zoomRef.current };
     // Close enough to read what changed.
-    zoomRef.current = Math.max(zoomRef.current, 0.8);
-    setZoomDisplay(Math.round(zoomRef.current * 100));
-    navigateFromMinimap(frame.left + frame.width / 2, frame.top + frame.height / 2);
+    const zoom = Math.max(from.zoom, 0.8);
+    const to = {
+      x: el.clientWidth / 2 - (frame.left + frame.width / 2) * zoom,
+      y: el.clientHeight / 2 - (frame.top + frame.height / 2) * zoom,
+    };
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
+    const start = performance.now();
+    let request = 0;
+    const move = (now: number) => {
+      const t = duration ? Math.min(Math.max((now - start) / duration, 0), 1) : 1;
+      const eased = 1 - (1 - t) ** 3;
+      zoomRef.current = from.zoom + (zoom - from.zoom) * eased;
+      panRef.current = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
+      applyTransform();
+      if (t < 1) request = requestAnimationFrame(move);
+      else setZoomDisplay(Math.round(zoom * 100));
+    };
+    request = requestAnimationFrame(move);
+    // The researcher taking hold of the canvas wins.
+    const stop = () => cancelAnimationFrame(request);
+    el.addEventListener("wheel", stop, { passive: true });
+    el.addEventListener("pointerdown", stop);
+    return () => {
+      stop();
+      el.removeEventListener("wheel", stop);
+      el.removeEventListener("pointerdown", stop);
+    };
     // Only when asked to: redrawing or re-measuring must not move the view back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusItem]);
@@ -2216,6 +2243,8 @@ export function TimelineCanvas({
                 key={key}
                 className={styles.highlight}
                 data-removed={highlight.removed ? "" : undefined}
+                // While stepping through the changes, the one at hand stands out and the rest step back.
+                data-step={focusItem ? (focusItem.key === key ? "current" : "other") : undefined}
                 style={{ ...frame, "--by": highlight.color } as React.CSSProperties}
               >
                 <span>{highlight.label}</span>
