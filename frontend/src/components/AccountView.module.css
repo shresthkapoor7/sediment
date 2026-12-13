@@ -23,7 +23,9 @@
 .copy { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .copy:hover { background: var(--bg-tertiary); color: var(--text-primary); }
 .tabs { display: flex; gap: .25rem; margin-top: 1rem; }
-.tab { height: 1.875rem; padding: 0 .75rem; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font: 500 13px var(--font-sans), sans-serif; cursor: pointer; }
+.tab { display: inline-flex; align-items: center; gap: .4375rem; height: 1.875rem; padding: 0 .75rem; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font: 500 13px var(--font-sans), sans-serif; cursor: pointer; }
+.tab svg { flex-shrink: 0; }
+.tab[data-app="claude"] svg { color: #d97757; }
 .tab:hover { color: var(--text-primary); }
 .tab[aria-selected="true"] { background: var(--bg-tertiary); color: var(--text-primary); }
 .steps { display: grid; gap: .375rem; margin: .75rem 0 0; padding-left: 1.25rem; list-style: decimal; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }

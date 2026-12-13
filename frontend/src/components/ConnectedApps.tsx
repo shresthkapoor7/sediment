@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode, type SVGProps } from "react";
 import type { OAuthGrant } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { ChatGptMark } from "./ChatGptMark";
+import { ClaudeMark } from "./ClaudeMark";
+import { GeminiMark } from "./GeminiMark";
 import styles from "./AccountView.module.css";
 
 /** The connector address with a copy button, which shows a tick for a moment once copied. */
@@ -43,10 +46,11 @@ function ConnectorUrl() {
 }
 
 /** How to add the connector in each app. ChatGPT and Gemini are empty until their steps are written. */
-const GUIDES: { id: string; name: string; steps: ReactNode[] }[] = [
+const GUIDES: { id: string; name: string; Mark: ComponentType<SVGProps<SVGSVGElement>>; steps: ReactNode[] }[] = [
   {
     id: "claude",
     name: "Claude",
+    Mark: ClaudeMark,
     steps: [
       <>In Claude, open <b>Settings</b>, then <b>Plugins</b>.</>,
       <>Click <b>Find and add more plugins</b> at the bottom of the list.</>,
@@ -56,8 +60,8 @@ const GUIDES: { id: string; name: string; steps: ReactNode[] }[] = [
       <>When Sediment opens, sign in if asked and click <b>Allow</b>.</>,
     ],
   },
-  { id: "chatgpt", name: "ChatGPT", steps: [] },
-  { id: "gemini", name: "Gemini", steps: [] },
+  { id: "chatgpt", name: "ChatGPT", Mark: ChatGptMark, steps: [] },
+  { id: "gemini", name: "Gemini", Mark: GeminiMark, steps: [] },
 ];
 
 function ConnectGuide() {
@@ -92,8 +96,10 @@ function ConnectGuide() {
             aria-controls="connect-panel"
             tabIndex={index === selected ? 0 : -1}
             className={styles.tab}
+            data-app={item.id}
             onClick={() => setSelected(index)}
           >
+            <item.Mark width="15" height="15" />
             {item.name}
           </button>
         ))}
