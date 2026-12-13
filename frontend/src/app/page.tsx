@@ -43,7 +43,7 @@ import { LandingDemo } from "@/components/LandingDemo";
 import { upgradeLegacyTimelineNoteLayout } from "@/lib/note-layout";
 import { applyTimelineGraphAction } from "@/lib/timeline-actions";
 import { useAuth } from "@/components/AuthProvider";
-import { applyCanvasOp, applyCanvasOps, changesAuthors, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
+import { applyAndTrimCanvasOps, applyCanvasOp, changesAuthors, MAX_OPS_PER_COMMIT, withPaperRefs, type CanvasOp, type CanvasOpSource } from "@/lib/canvas-ops";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
 import {
   CanvasAuthors,
@@ -304,9 +304,9 @@ export default function Home() {
         // Someone else changed the canvas (also when our ops turned out to be no-ops against their state):
         // adopt the server's canvas and re-apply what is still queued.
         if (result.version !== expected) {
-          const rebased = applyCanvasOps(result.data, pendingOpsRef.current.map((entry) => entry.op));
-          const lastOp = pendingOpsRef.current.findLast((entry) => changesAuthors(entry.op))?.op;
-          if (lastOp?.id) stateIdsRef.current.set(rebased, lastOp.id);
+          const { data: rebased, ops: effective } = applyAndTrimCanvasOps(result.data, pendingOpsRef.current.map((entry) => entry.op));
+          // Named after a queued edit only if it still does something here: one that doesn't is never logged.
+          stateIdsRef.current.set(rebased, effective.findLast(changesAuthors)?.id ?? `v:${result.version}`);
           timelineDataRef.current = rebased;
           setTimelineData(rebased);
         }
