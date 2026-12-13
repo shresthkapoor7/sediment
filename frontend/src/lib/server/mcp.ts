@@ -5,7 +5,7 @@ import { getBackendBaseUrl } from "@/app/api/_lib/backend-proxy";
 import { MAX_GRAPH_DESCRIPTION_LENGTH, type CanvasOp } from "@/lib/canvas-ops";
 import { commitCanvasOps } from "@/lib/server/canvas-commit";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
-import type { GraphPaper, SavedGraphMetadata, TimelineData, TimelineNoteKind } from "@/lib/types";
+import type { GraphPaper, TimelineData, TimelineNoteKind } from "@/lib/types";
 
 /**
  * Sediment's MCP tools. Every call runs as the signed-in account behind the OAuth token: reads go to FastAPI with
@@ -125,16 +125,8 @@ export function createSedimentMcpServer(token: string): McpServer {
     annotations: { idempotentHint: true },
   }, ({ canvasId, title, description }) => run(async () => {
     if (title === undefined && description === undefined) return failure("Give a title or a description to change.");
-    const path = `/graphs/${encodeURIComponent(canvasId)}`;
-    const graph = await api(path) as { metadata: SavedGraphMetadata };
-    // Marked as the researcher's own: they asked for it here, so the in-app agent must not replace it later.
-    const metadata = {
-      ...graph.metadata,
-      ...(title === undefined ? {} : { title, titleSetBy: "user" }),
-      ...(description === undefined ? {} : { description, descriptionSetBy: "user" }),
-    };
-    await api(path, { method: "PATCH", body: JSON.stringify({ userId: "-", metadata }) });
-    return text({ canvasId, title: metadata.title, description: metadata.description ?? "" });
+    const details = await api(`/graphs/${encodeURIComponent(canvasId)}/details`, { method: "PATCH", body: JSON.stringify({ title, description }) });
+    return text({ canvasId, ...(details as { title: string; description: string }) });
   }));
 
   server.registerTool("add_papers", {

@@ -16,6 +16,7 @@ from ..services.special_notes import (
 from ..services.canvas_authors import author_of, fold_authors
 from ..models import (
     CanvasAuthorsResponse,
+    CanvasDetailsResponse,
     CanvasVersion,
     CanvasVersionData,
     CanvasVersionsResponse,
@@ -30,6 +31,7 @@ from ..models import (
     SpecialNoteFile,
     SpecialNoteFileListResponse,
     SpecialNoteFileUrl,
+    UpdateCanvasDetailsRequest,
     UpdateGraphRequest,
     UserRecord,
     UserUpsertRequest,
@@ -153,6 +155,29 @@ async def update_graph(graph_id: str, req: UpdateGraphRequest, actor: Actor = De
         raise HTTPException(status_code=404, detail="graph not found")
 
     return to_graph_record(row)
+
+
+@router.patch("/graphs/{graph_id}/details", response_model=CanvasDetailsResponse)
+async def update_graph_details(graph_id: str, req: UpdateCanvasDetailsRequest, userId: str = Depends(current_actor_id)):
+    """Sets the title, the description or both without touching the rest of the canvas's metadata."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    patch: dict[str, str] = {}
+    # Marked as the researcher's own, so the in-app agent does not replace it later.
+    if req.title is not None:
+        patch.update(title=req.title, titleSetBy="user")
+    if req.description is not None:
+        patch.update(description=req.description, descriptionSetBy="user")
+    if not patch:
+        raise HTTPException(status_code=400, detail="title or description required")
+    try:
+        metadata = await get_db().rpc("update_graph_metadata", {"p_graph_id": graph, "p_user_id": owner, "p_patch": patch})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas details update failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to update the canvas.") from e
+    if not isinstance(metadata, dict):
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasDetailsResponse(title=metadata.get("title") or "", description=metadata.get("description") or "")
 
 
 @router.post("/graphs/{graph_id}/ops/commit", response_model=CommitCanvasOpsResponse)

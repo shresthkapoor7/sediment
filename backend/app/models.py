@@ -558,6 +558,17 @@ class GraphRecord(BaseModel):
     version: int = 0
 
 
+class UpdateCanvasDetailsRequest(StrictRequestModel):
+    """A title or description the researcher asked for; a field left out stays as it is."""
+    title: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    description: Optional[str] = Field(default=None, max_length=500)
+
+
+class CanvasDetailsResponse(BaseModel):
+    title: str
+    description: str
+
+
 class CommitCanvasOpsRequest(StrictRequestModel):
     """A batch of canvas operations already applied to `data` by the canvas reducer (Next.js ops route)."""
     baseVersion: int = Field(ge=0)
