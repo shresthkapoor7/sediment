@@ -19,14 +19,17 @@ type Locked = { lockedOpenalexIds?: string[] };
  * resolves the id from it. An op whose paper is gone does nothing.
  */
 export type PaperRefs = { paperRef?: string; connectRef?: string };
-export type CanvasOp =
+/** `id` is given by the browser, for a later undo to refer to. */
+export type CanvasOp = { id?: string } & (
   | (TimelineGraphAction & Locked & PaperRefs)
   | ({ type: "lineage_changes"; changes: LineageChange[] } & Locked)
   | { type: "note_changes"; changes: TimelineNoteChange[] }
   | { type: "node_color_changes"; changes: TimelineNodeColorChange[] }
-  /** Undo, redo and the version history put back a whole earlier state. `restoredFrom` is the time of that version,
-   *  `redo` tells a redo from an undo. */
-  | { type: "restore"; data: TimelineData; restoredFrom?: string; redo?: boolean };
+  /** Undo, redo and the version history put back a whole earlier state. For a version, `restoredFrom`
+   *  is its time. For undo and redo, `to` says which state it was, so items get back the authors they had: the id of
+   *  the last op in it that changed authors, or "v:<version>" for the canvas as it was loaded. */
+  | { type: "restore"; data: TimelineData; restoredFrom?: string; to?: string }
+);
 export type CanvasOpSource = "ui" | "agent" | "mcp";
 
 export const MAX_OPS_PER_COMMIT = 200;
@@ -76,13 +79,13 @@ const VALIDATORS: Record<CanvasOp["type"], (op: Obj) => boolean> = {
     && strArr(c.deletedNoteIds) && Array.isArray(c.connections) && Array.isArray(c.disconnections)),
   node_color_changes: (o) => arrOf(o.changes, (c) => isObj(c) && isStr(c.paperId) && (c.borderColor === null || isStr(c.borderColor))),
   restore: (o) => isTimelineData(o.data) && (o.restoredFrom === undefined || (isStr(o.restoredFrom) && isTimestamp(o.restoredFrom)))
-    && (o.redo === undefined || typeof o.redo === "boolean"),
+    && optStr(o.to),
 };
 
 /** Checks the op's type and every field the reducer relies on. The reducer ignores ops that point at missing items. */
 export function isCanvasOp(value: unknown): value is CanvasOp {
   if (!isObj(value) || !isStr(value.type) || !Object.hasOwn(VALIDATORS, value.type)) return false;
-  if (!optStr(value.paperRef) || !optStr(value.connectRef)) return false;
+  if (!optStr(value.id) || !optStr(value.paperRef) || !optStr(value.connectRef)) return false;
   if (value.lockedOpenalexIds !== undefined && !strArr(value.lockedOpenalexIds)) return false;
   return VALIDATORS[value.type as CanvasOp["type"]](value);
 }

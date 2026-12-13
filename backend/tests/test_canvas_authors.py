@@ -53,32 +53,25 @@ class FoldAuthorsTests(unittest.TestCase):
         self.assertEqual(self.via(events), {"note:a": "ui"})
         self.assertEqual(self.via(events + [event(present=["note:a"], texts={"note:a": "better"})]), {"note:a": "ui+agent"})
 
-    def test_undoing_a_re_add_gives_back_the_first_author(self):
-        events = [event("mcp", added=["paper:W1"]), event(removed=["paper:W1"]), event(added=["paper:W1"])]
-        self.assertEqual(self.via(events + [event(present=[]), event(present=["paper:W1"])]), {"paper:W1": "mcp"})
-        # Undone once and redone, it is the re-added paper again.
-        self.assertEqual(self.via(events + [event(present=[]), event(present=["paper:W1"], redo=True)]), {"paper:W1": "ui"})
+    def test_undo_and_redo_give_back_the_authors_of_the_state_they_return_to(self):
+        events = [event("mcp", version=1, added=["paper:W1"]), event(version=2, opId="del", removed=["paper:W1"]),
+                  event(version=2, opId="add", added=["paper:W1"])]
+        back = lambda to: event(version=3, present=["paper:W1"], to=to)
+        self.assertEqual(self.via([*events, back("v:1")]), {"paper:W1": "mcp"})  # two steps at once
+        self.assertEqual(self.via([*events, back("v:1"), back("add")]), {"paper:W1": "ui"})
+        self.assertEqual(self.via([*events, back("add")]), {"paper:W1": "ui"})  # undoing a move
+        self.assertEqual(self.via([*events, back("v:0")]), {})  # on the canvas before the log began
 
-    def test_undoing_past_a_text_written_twice(self):
-        events = [event(added=["note:a"], texts={"note:a": "A"}), event("agent", texts={"note:a": "B"}), event(texts={"note:a": "A"}),
-                  event(present=["note:a"], texts={"note:a": "B"}), event(present=["note:a"], texts={"note:a": "A"})]
-        self.assertEqual(self.via(events), {"note:a": "ui"})
-
-    def test_undoing_a_move_changes_nobody(self):
-        events = [event(added=["note:a"], texts={"note:a": "A"}), event("agent", texts={"note:a": "B"}), event(texts={"note:a": "A"}),
-                  event(present=["note:a"], texts={"note:a": "A"})]
-        self.assertEqual(self.via(events), {"note:a": "ui+agent"})
+    def test_undoing_to_a_text_written_twice(self):
+        events = [event(opId="1", added=["note:a"], texts={"note:a": "A"}), event("agent", opId="2", texts={"note:a": "B"}), event(opId="3", texts={"note:a": "A"})]
+        for to, expected in (("1", "ui"), ("3", "ui+agent")):
+            self.assertEqual(self.via([*events, event(present=["note:a"], texts={"note:a": "A"}, to=to)]), {"note:a": expected})
 
     def test_a_restored_version_has_the_authors_of_that_time(self):
         events = [event(at=1, added=["note:a"], texts={"note:a": "A"}), event("agent", at=2, texts={"note:a": "B"}), event(at=3, texts={"note:a": "A"})]
         for time, expected in ((1, "ui"), (3, "ui+agent")):
             restore = event(at=9, restoredFrom=time, present=["note:a"], texts={"note:a": "A"})
             self.assertEqual(self.via([*events, restore]), {"note:a": expected})
-
-    def test_undo_works_with_notes_older_than_the_log(self):
-        events = [event("agent", texts={"note:old": "B"}), event(present=["note:old", "paper:W9"], texts={"note:old": "A"}),
-                  event(added=["note:new"], texts={"note:new": "x"})]
-        self.assertEqual(self.via(events)["note:new"], "ui")
 
     def test_edits_from_before_signing_in_are_the_viewers(self):
         authors = fold_authors([event(actor="browser-id", actorKind="browser", added=["note:a"])], ME)

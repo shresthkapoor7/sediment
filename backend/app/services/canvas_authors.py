@@ -32,25 +32,31 @@ def author_of(event: dict[str, Any], viewer_id: str) -> dict[str, Any]:
 
 
 class _State(NamedTuple):
+    """Who had worked on what after one operation."""
+    at: float
+    version: int
+    op_id: str | None
     authors: dict[str, Authors]
-    texts: dict[str, str]  # hash of each note's text
 
 
-def _put_back(event: dict[str, Any], states: list[_State], at: int, logged: set[str]) -> int | None:
-    """Which earlier (undo) or later (redo) state a whole-canvas restore returned to, or None if it matches none."""
-    present = {item_key(key) for key in event["present"] if key}
-    texts = event.get("texts") or {}
+def _state(event: dict[str, Any], current: dict[str, Authors]) -> _State:
+    return _State(event.get("at") or 0, event.get("version") or 0, event.get("opId"), dict(current))
 
-    def matches(state: _State) -> bool:
-        # Items older than the log are in no state until someone works on them, so they can't be compared.
-        return present & logged == state.authors.keys() & logged and all(texts.get(key, text) == text for key, text in state.texts.items())
 
-    # `at` first: undoing a move leaves every item and text as it was.
-    if event.get("redo"):
-        order = [at, *range(at + 1, len(states))]
+def _target(event: dict[str, Any], states: list[_State]) -> dict[str, Authors] | None:
+    """The authors of the canvas a restore put back, or None when it doesn't say which one (or isn't in the log)."""
+    time, to = event.get("restoredFrom"), event.get("to")
+    if time is not None:
+        found = (state for state in reversed(states) if state.at <= time)
+    elif to and to.startswith("v:") and to[2:].isdigit():
+        version = int(to[2:])
+        # Nothing logged by then: whatever was on the canvas has no known authors.
+        return next((state.authors for state in reversed(states) if state.version <= version), {})
+    elif to:
+        found = (state for state in reversed(states) if state.op_id == to)
     else:
-        order = [at, *range(at - 1, -1, -1), *range(at + 1, len(states))]
-    return next((index for index in order if matches(states[index])), None)
+        return None
+    return next((state.authors for state in found), None)
 
 
 def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Authors]:
@@ -61,46 +67,27 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Auth
     authors it had then.
     """
     current: dict[str, Authors] = {}
-    current_texts: dict[str, str] = {}
     removed: dict[str, Authors] = {}
     # (note key, hash of its text) -> its authors when it said that.
     written: dict[tuple[str, str], Authors] = {}
-    logged: set[str] = set()
-    # The states undo and redo step through, and where they are now; and every state by time, for restored versions.
-    states = [_State({}, {})]
-    at = 0
-    timeline: list[tuple[float, _State]] = []
+    states: list[_State] = []
 
     for event in events:
         texts = event.get("texts") or {}
         if event.get("present") is not None:
             present = {item_key(key) for key in event["present"] if key}
-            restored_from = event.get("restoredFrom")
-            state = None
-            stepped = None
-            if restored_from is not None:
-                state = next((state for time, state in reversed(timeline) if time <= restored_from), None)
-            else:
-                stepped = _put_back(event, states, at, logged)
-                state = states[stepped] if stepped is not None else None
             for key in [key for key in current if key not in present]:
                 removed[key] = current.pop(key)
             for key in [key for key in removed if key in present]:
                 current[key] = removed.pop(key)
-            if state is not None:
-                current.update({key: authors for key, authors in state.authors.items() if key in present})
+            target = _target(event, states)
+            if target is not None:
+                current = {key: authors for key, authors in target.items() if key in present}
             else:
-                # Not a state seen here (changes by others were merged in): go by each note's text.
                 for key, text in texts.items():
                     if (key, text) in written:
                         current[key] = written[(key, text)]
-            current_texts = {key: text for key, text in texts.items() if key in current}
-            if stepped is not None:
-                at = stepped
-            else:
-                states = [*states[:at + 1], _State(dict(current), dict(current_texts))]
-                at += 1
-            timeline.append((event.get("at") or 0, _State(dict(current), dict(current_texts))))
+            states.append(_state(event, current))
             continue
         gone = {item_key(key) for key in event.get("removed") or [] if key}
         for key in gone:
@@ -118,12 +105,5 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Auth
             if key not in added and key not in gone:
                 current[key] = _joined(current.get(key, []), author)
                 written[(key, text)] = current[key]
-        logged |= added
-        current_texts = {key: text for key, text in {**current_texts, **texts}.items() if key in current}
-        state = _State(dict(current), current_texts)
-        # A new change after undoing drops what could have been redone.
-        del states[at + 1:]
-        states.append(state)
-        at += 1
-        timeline.append((event.get("at") or 0, state))
+        states.append(_state(event, current))
     return current

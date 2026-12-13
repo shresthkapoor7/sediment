@@ -113,6 +113,14 @@ export default function Home() {
   }, [graphId, authorsRevision]);
   const pendingOpsRef = useRef<{ op: CanvasOp; via: CanvasOpSource; batchId?: string }[]>([]);
   const opsGraphRef = useRef<string | null>(null);
+  // Which state of the log each canvas is (see `to` of the restore op), so undo can say what it goes back to. One
+  // that isn't here came from the server, at the version it was loaded with.
+  const stateIdsRef = useRef(new WeakMap<TimelineData, string>());
+  const stateIdOf = useCallback((data: TimelineData) => {
+    const id = stateIdsRef.current.get(data) ?? `v:${graphVersionRef.current}`;
+    stateIdsRef.current.set(data, id);
+    return id;
+  }, []);
   const flushRef = useRef<{ graphId: string; promise: Promise<void> } | null>(null);
   const saveStateTimeoutRef = useRef<number | null>(null);
   const graphTitleInputRef = useRef<HTMLInputElement | null>(null);
@@ -294,6 +302,8 @@ export default function Home() {
         // adopt the server's canvas and re-apply what is still queued.
         if (result.version !== expected) {
           const rebased = applyCanvasOps(result.data, pendingOpsRef.current.map((entry) => entry.op));
+          const lastOp = pendingOpsRef.current.findLast((entry) => changesAuthors(entry.op))?.op;
+          if (lastOp?.id) stateIdsRef.current.set(rebased, lastOp.id);
           timelineDataRef.current = rebased;
           setTimelineData(rebased);
         }
@@ -629,12 +639,15 @@ export default function Home() {
       const next = applyCanvasOp(current, op);
       if (next === current) return;
       if (history) recordHistory(current, history);
-      pendingOpsRef.current.push({ op: withPaperRefs(current, op), via });
+      const id = crypto.randomUUID();
+      const currentId = stateIdOf(current); // always, so a loaded canvas is named while its version is the one it has
+      stateIdsRef.current.set(next, changesAuthors(op) ? id : currentId);
+      pendingOpsRef.current.push({ op: { ...withPaperRefs(current, op), id }, via });
       timelineDataRef.current = next;
       setTimelineData(next);
       scheduleGraphUpdate(next, searchedQuery);
     },
-    [recordHistory, scheduleGraphUpdate, searchedQuery],
+    [recordHistory, scheduleGraphUpdate, searchedQuery, stateIdOf],
   );
 
   // Each canvas has its own history.
@@ -643,13 +656,15 @@ export default function Home() {
     clearHistory();
   }, [graphId, clearHistory]);
 
-  const showHistoryResult = useCallback((next: TimelineData | null, from: { restoredFrom?: string; redo?: boolean } = {}) => {
+  const showHistoryResult = useCallback((next: TimelineData | null, restoredFrom?: string) => {
     if (!next) return;
-    pendingOpsRef.current.push({ op: { type: "restore", data: next, ...from }, via: "ui" });
+    const id = crypto.randomUUID();
+    if (restoredFrom) stateIdsRef.current.set(next, id);
+    pendingOpsRef.current.push({ op: { type: "restore", data: next, id, ...(restoredFrom ? { restoredFrom } : { to: stateIdOf(next) }) }, via: "ui" });
     timelineDataRef.current = next;
     setTimelineData(next);
     scheduleGraphUpdate(next, searchedQuery);
-  }, [scheduleGraphUpdate, searchedQuery]);
+  }, [scheduleGraphUpdate, searchedQuery, stateIdOf]);
 
   const handleUndo = useCallback((steps = 1) => {
     const current = timelineDataRef.current;
@@ -658,7 +673,7 @@ export default function Home() {
 
   const handleRedo = useCallback((steps = 1) => {
     const current = timelineDataRef.current;
-    if (current) showHistoryResult(redoHistory(current, steps), { redo: true });
+    if (current) showHistoryResult(redoHistory(current, steps));
   }, [redoHistory, showHistoryResult]);
 
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -670,11 +685,12 @@ export default function Home() {
   const handleRestoreVersion = useCallback((data: TimelineData, versionTime: string) => {
     const current = timelineDataRef.current;
     if (!current) return;
+    stateIdOf(current); // named now, for undoing the restore
     recordHistory(current, { label: "Restored an earlier version" });
-    showHistoryResult(data, { restoredFrom: versionTime });
+    showHistoryResult(data, versionTime);
     setVersionsOpen(false);
     setRestoredAt(versionTime);
-  }, [recordHistory, showHistoryResult]);
+  }, [recordHistory, showHistoryResult, stateIdOf]);
 
   useEffect(() => {
     if (versionsOpen) return; // undo would change the canvas behind the history

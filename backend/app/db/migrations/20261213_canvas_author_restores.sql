@@ -1,5 +1,6 @@
--- canvas_author_events also says when each operation happened, and for one that put back an earlier canvas, which
--- version it was (`restoredFrom`) or that it was a redo, so items get back the authors they had then.
+-- canvas_author_events also identifies each operation (`at`, `version`, `opId`), and for one that put back an earlier
+-- canvas, which one: the time of a version (`restoredFrom`), or for undo and redo the last operation it included or
+-- "v:<version>" (`to`). Items get back the authors they had then.
 
 -- Every operation that adds or removes items, oldest first, reduced to item keys ("paper:W1", "note:<id>").
 -- `present` is set for undo/redo, which puts back a whole canvas. `texts` holds a hash of each note text the operation
@@ -9,7 +10,7 @@ language sql stable security definer set search_path = public as $$
   select case when exists (select 1 from graphs where id = p_graph_id and user_id = p_user_id and deleted_at is null) then
     coalesce((
       select jsonb_agg(jsonb_build_object(
-        'at', extract(epoch from o.created_at), 'redo', o.op->'redo',
+        'at', extract(epoch from o.created_at), 'version', o.version, 'opId', o.op->>'id', 'to', o.op->>'to',
         -- Only a restore's is checked to be a timestamp; casting any other could fail the whole list.
         'restoredFrom', case when o.op->>'type' = 'restore' then extract(epoch from (o.op->>'restoredFrom')::timestamptz) end,
         'via', o.via, 'actorKind', o.actor_kind, 'actorId', o.actor_id,
