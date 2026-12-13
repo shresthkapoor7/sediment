@@ -874,6 +874,26 @@ export function TimelineCanvas({
     return node && { left: node.x, top: node.y, ...NODE_DIMENSIONS };
   };
 
+  const fitToView = () => {
+    if (!containerRef.current) return;
+    const { clientWidth, clientHeight } = containerRef.current;
+    // Keep a margin round the content and clear the toolbar along the bottom.
+    const margin = 48;
+    const toolbar = 72;
+    const width = Math.max(contentBounds.maxX - contentBounds.minX, 1);
+    const height = Math.max(renderedMaxY(contentBounds.maxY) - contentBounds.minY, 1);
+    const availableWidth = Math.max(clientWidth - margin * 2, 1);
+    const availableHeight = Math.max(clientHeight - margin * 2 - toolbar, 1);
+    const fitZoom = Math.min(availableWidth / width, availableHeight / height, 1.25);
+    zoomRef.current = fitZoom;
+    panRef.current = {
+      x: (clientWidth - width * fitZoom) / 2 - contentBounds.minX * fitZoom,
+      y: (clientHeight - toolbar - height * fitZoom) / 2 - contentBounds.minY * fitZoom,
+    };
+    applyTransform();
+    setZoomDisplay(Math.round(fitZoom * 100));
+  };
+
   // Initial mount: fit-to-view on mobile, 1:1 centered on desktop
   useEffect(() => {
     if (containerRef.current && !hasCentered.current) {
@@ -891,6 +911,23 @@ export function TimelineCanvas({
       hasCentered.current = true;
     }
   }, [applyTransform, isHistoryView, maxX, maxY]);
+
+  // Another version can have everything somewhere else. Keep the view unless none of it is on screen.
+  useEffect(() => {
+    if (!isHistoryView || !hasContent || !containerRef.current) return;
+    const { clientWidth, clientHeight } = containerRef.current;
+    const { x, y } = panRef.current;
+    const zoom = zoomRef.current;
+    const keys = [...allNodes.map((node) => `paper:${node.paper.openalexId}`), ...allNotes.map((note) => `note:${note.id}`)];
+    const visible = keys.some((key) => {
+      const frame = itemFrame(key);
+      return frame && frame.left * zoom + x < clientWidth && (frame.left + frame.width) * zoom + x > 0
+        && frame.top * zoom + y < clientHeight && (frame.top + frame.height) * zoom + y > 0;
+    });
+    if (!visible) fitToView();
+    // Only when another version is shown, not as notes are measured.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, isHistoryView]);
 
   useEffect(() => {
     const frame = focusItem && itemFrame(focusItem.key);
@@ -1813,26 +1850,7 @@ export function TimelineCanvas({
         <button
           data-canvas-ui="true"
           title="Fit to view"
-          onClick={() => {
-            if (containerRef.current) {
-              const { clientWidth, clientHeight } = containerRef.current;
-              // Keep a margin round the content and clear the toolbar along the bottom.
-              const margin = 48;
-              const toolbar = 72;
-              const width = Math.max(contentBounds.maxX - contentBounds.minX, 1);
-              const height = Math.max(renderedMaxY(contentBounds.maxY) - contentBounds.minY, 1);
-              const availableWidth = Math.max(clientWidth - margin * 2, 1);
-              const availableHeight = Math.max(clientHeight - margin * 2 - toolbar, 1);
-              const fitZoom = Math.min(availableWidth / width, availableHeight / height, 1.25);
-              zoomRef.current = fitZoom;
-              panRef.current = {
-                x: (clientWidth - width * fitZoom) / 2 - contentBounds.minX * fitZoom,
-                y: (clientHeight - toolbar - height * fitZoom) / 2 - contentBounds.minY * fitZoom,
-              };
-              applyTransform();
-              setZoomDisplay(Math.round(fitZoom * 100));
-            }
-          }}
+          onClick={fitToView}
           style={{
             width: "1.75rem",
             height: "1.75rem",
