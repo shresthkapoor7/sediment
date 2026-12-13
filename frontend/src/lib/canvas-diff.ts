@@ -33,17 +33,18 @@ function itemsOf(data: TimelineData): Items {
   const notes = new Map(Object.values(data.notes ?? {}).map((note) => [`note:${note.id}`, note]));
   // A link is credited to the paper it points at, or to the note it starts from.
   const lists = new Map<string, string[]>();
-  const add = (key: string, value: string) => lists.set(key, [...(lists.get(key) ?? []), value]);
+  // "<openalexId> <relation>", so a link that changes its relation counts as changed.
+  const add = (key: string, from: string, relation: string) => lists.set(key, [...(lists.get(key) ?? []), `${from} ${relation}`]);
   for (const [from, children] of Object.entries(data.adjacency)) {
     for (const to of children) {
       const source = ref(Number(from));
       const target = ref(to);
-      if (source && target) add(`paper:${target}`, source);
+      if (source && target) add(`paper:${target}`, source, data.edgeRelations?.[`${from}->${to}`] ?? "influenced");
     }
   }
   for (const edge of data.noteEdges ?? []) {
     const target = ref(edge.nodeId);
-    if (target) add(`note:${edge.noteId}`, target);
+    if (target) add(`note:${edge.noteId}`, target, edge.relation ?? "about");
   }
   return { nodes, notes, links: new Map([...lists].map(([key, values]) => [key, [...new Set(values)].sort()])) };
 }
@@ -76,7 +77,10 @@ function compare(before: Items, after: Items): { kinds: Map<string, ChangeKind>;
     Math.abs(b.x - a.x - shift.dx) > MOVE_THRESHOLD || Math.abs(b.y - a.y - shift.dy) > MOVE_THRESHOLD;
   // Links to a paper that came or went are part of that paper's change, not of this item's.
   const links = (items: Items, key: string) =>
-    (items.links.get(key) ?? []).filter((ref) => before.nodes.has(`paper:${ref}`) && after.nodes.has(`paper:${ref}`));
+    (items.links.get(key) ?? []).filter((link) => {
+      const ref = `paper:${link.split(" ")[0]}`;
+      return before.nodes.has(ref) && after.nodes.has(ref);
+    });
   const linked = (key: string) => !same(links(before, key), links(after, key));
   after.nodes.forEach((node, key) => {
     const old = before.nodes.get(key);
