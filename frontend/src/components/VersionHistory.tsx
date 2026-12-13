@@ -81,8 +81,15 @@ export function VersionHistory({ graphId, current, beforeLoad, onRestore, onClos
 
   useEffect(() => {
     const before = document.activeElement;
+    // Keeps Tab, clicks and screen readers off the canvas page behind.
+    const behind = [...(root.current?.parentElement?.children ?? [])]
+      .filter((element): element is HTMLElement => element instanceof HTMLElement && element !== root.current && !element.inert);
+    for (const element of behind) element.inert = true;
     root.current?.focus();
-    return () => { if (before instanceof HTMLElement) before.focus(); };
+    return () => {
+      for (const element of behind) element.inert = false;
+      if (before instanceof HTMLElement) before.focus();
+    };
   }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
