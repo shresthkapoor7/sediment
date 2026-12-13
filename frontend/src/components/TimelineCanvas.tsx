@@ -375,7 +375,15 @@ export function TimelineCanvas({
   }, [detailPanelWidth]);
 
   const allNodes = Object.values(data.nodes);
-  const allNotes = Object.values(data.notes ?? {});
+  // Text notes size themselves to their text, so links, bounds and the minimap use the height on screen.
+  const [noteHeights, setNoteHeights] = useState<Record<string, number>>({});
+  const handleMeasureNote = useCallback((noteId: string, height: number) => {
+    setNoteHeights((heights) => heights[noteId] === height ? heights : { ...heights, [noteId]: height });
+  }, []);
+  const fittedNotes = useMemo<Record<string, TimelineNote>>(() => Object.fromEntries(
+    Object.entries(data.notes ?? {}).map(([id, note]) => [id, !isSpecialNote(note) && noteHeights[id] ? { ...note, height: noteHeights[id] } : note]),
+  ), [data.notes, noteHeights]);
+  const allNotes = Object.values(fittedNotes);
   const maxX =
     allNodes.length === 0 && allNotes.length === 0
       ? NODE_DIMENSIONS.width + 120
@@ -847,7 +855,7 @@ export function TimelineCanvas({
   }, [applyTransform, maxX, maxY]);
 
   const nodeArray = Object.values(data.nodes);
-  const noteArray = Object.values(data.notes ?? {});
+  const noteArray = allNotes;
   const specialNotes = useMemo(
     () => Object.values(data.notes ?? {}).filter((note) => isSpecialNote(note) && Boolean(note.specialNote)),
     [data.notes],
@@ -1397,7 +1405,7 @@ export function TimelineCanvas({
     for (const node of Object.values(data.nodes)) {
       items.push({ id: `node:${node.id}`, kind: "card", x: node.x, y: node.y, width: NODE_DIMENSIONS.width, height: NODE_DIMENSIONS.height });
     }
-    for (const note of Object.values(data.notes ?? {})) {
+    for (const note of Object.values(fittedNotes)) {
       items.push({
         id: `note:${note.id}`,
         kind: "note",
@@ -1408,7 +1416,7 @@ export function TimelineCanvas({
       });
     }
     return items;
-  }, [data.nodes, data.notes, groupRegions]);
+  }, [data.nodes, fittedNotes, groupRegions]);
 
   const handleSetNodeGroup = useCallback((nodeId: number, group: string | null) => {
     if (readOnly) return;
@@ -1992,7 +2000,7 @@ export function TimelineCanvas({
           })}
 
           {noteEdgesForRender.map((edge, i) => {
-            const note = data.notes?.[edge.noteId];
+            const note = fittedNotes[edge.noteId];
             const node = data.nodes[edge.nodeId];
             if (!note || !node) return null;
             return (
@@ -2085,6 +2093,7 @@ export function TimelineCanvas({
                   onMove={handleMoveNote}
                   onMoveEnd={handleMoveNoteEnd}
                   getZoom={getZoom}
+                  onMeasure={handleMeasureNote}
                   onResize={handleResizeNote}
                   onTextChange={handleNoteTextChange}
                   onKindChange={handleNoteKindChange}

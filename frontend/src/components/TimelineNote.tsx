@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { CanvasAuthor, SpecialNoteFile, TimelineNote } from "@/lib/types";
-import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
-import { AuthorMark } from "./AuthorMark";
+import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MAX_HEIGHT, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
+import { AuthorMark, hasAuthorMark } from "./AuthorMark";
 import { MarkdownContent } from "./MarkdownContent";
 import bar from "./TimelineNode.module.css";
+import styles from "./TimelineNote.module.css";
 
 interface TimelineNoteCardProps {
   note: TimelineNote;
@@ -20,6 +21,8 @@ interface TimelineNoteCardProps {
   onMoveEnd?: () => void;
   /** Current canvas zoom, so drags and resizes cover the same distance as the pointer. */
   getZoom?: () => number;
+  /** Reports the height a text note actually takes up, so links and the minimap line up with it. */
+  onMeasure?: (noteId: string, height: number) => void;
   onResize?: (noteId: string, width: number, height: number) => void;
   onTextChange?: (noteId: string, text: string) => void;
   onKindChange?: (noteId: string, kind: TimelineNote["kind"]) => void;
@@ -43,6 +46,7 @@ export function TimelineNoteCard({
   onMove,
   onMoveEnd,
   getZoom,
+  onMeasure,
   onResize,
   onTextChange,
   onKindChange,
@@ -57,8 +61,19 @@ export function TimelineNoteCard({
   const specialNote = isSpecialNote(note);
   const width = note.width ?? TIMELINE_NOTE_DEFAULT_WIDTH;
   const height = note.height ?? (specialNote ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT);
+  // Text notes are as tall as their text; files keep the size they were given.
+  const fitsText = !specialNote;
+  const cardHeight = fitsText ? "auto" : height;
   const colorStyle = noteColorStyle(note.color);
   const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || !onMeasure || !fitsText) return;
+    // offsetHeight ignores the canvas zoom, so this is in canvas units.
+    const observer = new ResizeObserver(() => onMeasure(note.id, card.offsetHeight));
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [fitsText, note.id, onMeasure]);
   const dragStartRef = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number } | null>(null);
   const resizeStartRef = useRef<{ pointerId: number; clientX: number; clientY: number; width: number; height: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -202,7 +217,7 @@ export function TimelineNoteCard({
         left: note.x,
         top: note.y,
         width,
-        height: readOnly && !note.height ? "auto" : height,
+        height: cardHeight,
         minHeight: readOnly ? undefined : TIMELINE_NOTE_MIN_HEIGHT,
         cursor: readOnly ? "default" : isDragging ? "grabbing" : "grab",
         touchAction: "none",
@@ -212,7 +227,8 @@ export function TimelineNoteCard({
       <div
         style={{
           position: "relative",
-          height: readOnly && !note.height ? "auto" : height,
+          height: cardHeight,
+          maxHeight: fitsText ? TIMELINE_NOTE_MAX_HEIGHT : undefined,
           minHeight: readOnly ? undefined : TIMELINE_NOTE_MIN_HEIGHT,
           borderRadius: "0.25rem 0.25rem 0.25rem 0.875rem",
           background: colorStyle.background,
@@ -258,7 +274,6 @@ export function TimelineNoteCard({
           >
             {connectedNodeCount} link{connectedNodeCount === 1 ? "" : "s"}
           </span>
-          <AuthorMark author={addedBy} />
         </div>
 
         {specialNote && note.specialNote ? (
@@ -270,7 +285,11 @@ export function TimelineNoteCard({
             onOpen={() => onOpenSpecialNote?.(note)}
           />
         ) : !readOnly && isEditingText ? (
+          // The hidden copy sizes the box, so the textarea grows with what is typed.
+          <div className={styles.editor}>
+          <div className={styles.copy} aria-hidden="true">{`${note.text}\u200b`}</div>
           <textarea
+            className={styles.input}
             data-note-control="true"
             value={note.text}
             onChange={(event) => onTextChange?.(note.id, event.currentTarget.value)}
@@ -279,27 +298,11 @@ export function TimelineNoteCard({
             onBlur={() => setIsEditingText(false)}
             placeholder="Write a note…"
             autoFocus
-            style={{
-              position: "relative",
-              width: "100%",
-              flex: 1,
-              minHeight: 0,
-              resize: "none",
-              border: "none",
-              outline: "none",
-              background: "transparent",
-              color: "var(--text-primary)",
-              fontFamily: "var(--font-sans), sans-serif",
-              fontSize: "0.875rem",
-              fontWeight: 400,
-              lineHeight: 1.55,
-              letterSpacing: 0,
-              padding: "0.5rem 0.75rem",
-              cursor: "text",
-            }}
           />
+          </div>
         ) : (
           <button
+            className={styles.text}
             data-note-control="true"
             type="button"
             disabled={readOnly}
@@ -309,18 +312,7 @@ export function TimelineNoteCard({
               }
             }}
             onPointerDown={(event) => event.stopPropagation()}
-            style={{
-              position: "relative",
-              width: "100%",
-              flex: readOnly && !note.height ? undefined : 1,
-              minHeight: 0,
-              border: "none",
-              background: "transparent",
-              textAlign: "left",
-              padding: "0.5rem 0.75rem 0.85rem",
-              overflow: "auto",
-              cursor: readOnly ? "default" : "text",
-            }}
+            style={{ cursor: readOnly ? "default" : "text" }}
           >
             <MarkdownContent
               style={{
@@ -437,6 +429,8 @@ export function TimelineNoteCard({
           </button>
         )}
 
+        {hasAuthorMark(addedBy) && <div className={styles.foot}><AuthorMark author={addedBy} /></div>}
+
         {!readOnly && (
           <button
             data-note-control="true"
@@ -450,20 +444,21 @@ export function TimelineNoteCard({
             {...controlFocusHandlers}
             style={{
               position: "absolute",
-              right: "0.5rem",
-              bottom: "0.5rem",
-              width: "1rem",
-              height: "1rem",
+              // In the very corner, clear of the author mark.
+              right: 0,
+              bottom: 0,
+              width: "0.875rem",
+              height: "0.875rem",
               border: "none",
               background: "transparent",
-              cursor: "nwse-resize",
+              cursor: fitsText ? "ew-resize" : "nwse-resize",
               opacity: showControls ? 1 : 0,
               transition: "opacity 0.12s",
               padding: 0,
               color: "var(--text-tertiary)",
             }}
           >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <path d="M6 13L13 6" />
               <path d="M10 13L13 10" />
             </svg>

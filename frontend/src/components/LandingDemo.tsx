@@ -123,7 +123,7 @@ const NOTE: TimelineNote = {
   x: 60,
   y: 680,
   width: 300,
-  height: 150,
+  height: 111,
 };
 
 const noop = () => {};

@@ -1,7 +1,9 @@
 import { TimelineNote, TimelineNoteKind } from "./types";
 
 export const TIMELINE_NOTE_DEFAULT_WIDTH = 300;
-export const TIMELINE_NOTE_MIN_HEIGHT = 176;
+/** Text notes are as tall as their text, between these; longer ones scroll. */
+export const TIMELINE_NOTE_MIN_HEIGHT = 104;
+export const TIMELINE_NOTE_MAX_HEIGHT = 640;
 export const SPECIAL_NOTE_MIN_HEIGHT = 316;
 
 export function isSpecialNote(note: Pick<TimelineNote, "kind" | "specialNote">): boolean {

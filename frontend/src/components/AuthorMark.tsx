@@ -13,12 +13,15 @@ function describe(author: CanvasAuthor): string {
   return person ? `${person}’s ${tool}` : tool;
 }
 
+/** Your own additions by hand carry no mark, so it points out the exceptions. */
+export const hasAuthorMark = (author?: CanvasAuthor): author is CanvasAuthor => !!author && !(author.via === "ui" && author.isYou);
+
 /**
  * Who put an item on the canvas: the person's picture, with the agent or app that acted for them as a badge on its corner.
- * Hovering spells it out. Your own additions by hand carry no mark, so it points out the exceptions.
+ * Hovering spells it out.
  */
 export function AuthorMark({ author }: { author?: CanvasAuthor }) {
-  if (!author || (author.via === "ui" && author.isYou)) return null;
+  if (!hasAuthorMark(author)) return null;
   const label = describe(author);
   return (
     <span className={styles.mark} role="img" aria-label={`Added by ${label}`}>
