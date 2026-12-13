@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CanvasAuthor } from "@/lib/types";
 import { ClaudeMark } from "./ClaudeMark";
 import { LogoMark } from "./LogoMark";
@@ -20,26 +21,49 @@ export const hasAuthorMarks = (authors?: CanvasAuthor[]) => shown(authors).lengt
 
 /**
  * Everyone who worked on an item: each person's picture, with the agent or app that acted for them as a badge on its
- * corner. Hovering spells them out.
+ * corner. Several overlap until clicked, which spreads them out. Hovering spells them out.
  */
 export function AuthorMarks({ authors }: { authors?: CanvasAuthor[] }) {
+  const [spread, setSpread] = useState(false);
   const list = shown(authors);
   if (!list.length) return null;
   const label = list.map(describeAuthor).join(", ");
   // With too many to fit, the most recent ones stay.
-  const hidden = list.length > MAX_SHOWN ? list.length - MAX_SHOWN : 0;
-  return (
-    <span className={styles.marks} role="img" aria-label={`By ${label}`} title={label}>
+  const hidden = !spread && list.length > MAX_SHOWN ? list.length - MAX_SHOWN : 0;
+  const content = (
+    <>
       <span className={styles.label} aria-hidden="true">{label}</span>
       {hidden > 0 && <span className={styles.more} aria-hidden="true">+{hidden}</span>}
-      {list.slice(hidden).map((author, index) => <Picture key={index} author={author} />)}
-    </span>
+      <span className={styles.stack} data-spread={spread ? "" : undefined}>
+        {list.slice(hidden).map((author, index, all) => <Picture key={hidden + index} author={author} order={all.length - index} />)}
+      </span>
+    </>
+  );
+  if (list.length === 1) return <span className={styles.marks} role="img" aria-label={`By ${label}`} title={label}>{content}</span>;
+  return (
+    // Marked as a control, so pressing it neither drags the card nor opens the paper.
+    <button
+      type="button"
+      data-canvas-ui="true"
+      data-note-control="true"
+      className={styles.marks}
+      aria-label={`By ${label}`}
+      aria-expanded={spread}
+      title={label}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        setSpread((now) => !now);
+      }}
+    >
+      {content}
+    </button>
   );
 }
 
-function Picture({ author }: { author: CanvasAuthor }) {
+function Picture({ author, order }: { author: CanvasAuthor; order: number }) {
   return (
-    <span className={styles.picture} aria-hidden="true">
+    <span className={styles.picture} style={{ zIndex: order }} aria-hidden="true">
       {author.avatar
         // eslint-disable-next-line @next/next/no-img-element
         ? <img className={styles.person} src={author.avatar} alt="" referrerPolicy="no-referrer" draggable={false} />

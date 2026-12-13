@@ -1,8 +1,14 @@
 .marks { display: inline-flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; color: var(--text-secondary); }
+button.marks { padding: 0; border: 0; background: none; cursor: pointer; }
 .label { display: none; max-width: 11.5rem; overflow: hidden; text-overflow: ellipsis; font: 500 11px/16px var(--font-sans), sans-serif; white-space: nowrap; }
 .marks:hover .label { display: block; }
 .more { font: 500 11px/16px var(--font-sans), sans-serif; }
 .picture { position: relative; width: 22px; height: 22px; flex-shrink: 0; }
+.stack { display: flex; isolation: isolate; }
+.picture + .picture { margin-left: -10px; transition: margin-left .2s cubic-bezier(.16, 1, .3, 1); }
+/* A sliver cut out around the picture in front, so it stays clear on any card colour. */
+.stack:not([data-spread]) > .picture + .picture > .person { mask-image: radial-gradient(circle at -1px 11px, transparent 12.5px, #000 13px); }
+.stack[data-spread] > .picture + .picture { margin-left: 6px; }
 .person { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--border-hover); color: var(--text-primary); font: 600 10px/1 var(--font-sans), sans-serif; }
 /* Sits on the picture's bottom-right quarter. */
 .badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 13px; height: 13px; color: var(--text-primary); }
