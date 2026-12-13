@@ -2,6 +2,7 @@ import type { CanvasOp, CanvasOpSource } from "./canvas-ops";
 import {
   CanvasAuthors,
   CanvasDetails,
+  CanvasVersion,
   GlobalChatResponse,
   GlobalChatStreamEvent,
   GraphPaper,
@@ -475,6 +476,19 @@ export async function fetchCanvasAuthors(graphId: string): Promise<CanvasAuthors
   const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/authors`, { headers: identityHeaders() });
   if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
   return ((await response.json()) as { items: CanvasAuthors }).items;
+}
+
+/** The canvas's version history, newest first. */
+export async function fetchCanvasVersions(graphId: string): Promise<CanvasVersion[]> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/versions`, { headers: identityHeaders() });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
+  return ((await response.json()) as { items: CanvasVersion[] }).items;
+}
+
+export async function fetchCanvasVersionData(graphId: string, versionId: number): Promise<TimelineData> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/versions/${versionId}`, { headers: identityHeaders() });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Load failed with status ${response.status}`, response.status);
+  return ((await response.json()) as { data: TimelineData }).data;
 }
 
 export async function updateSavedGraph(

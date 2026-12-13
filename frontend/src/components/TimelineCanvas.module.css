@@ -1,0 +1,4 @@
+/* Marks a change over its paper or note in the version history. */
+.highlight { position: absolute; z-index: 6; border-radius: 10px; outline: 2px solid var(--by); outline-offset: 3px; pointer-events: none; }
+.highlight > span { position: absolute; left: -5px; bottom: calc(100% + 8px); max-width: calc(100% + 10px); padding: 2px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; background: var(--by); color: var(--bg-primary); font: 600 11px/16px var(--font-sans), sans-serif; }
+.highlight[data-removed] { outline-style: dashed; background: color-mix(in srgb, var(--bg-canvas) 62%, transparent); }

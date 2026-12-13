@@ -13,6 +13,7 @@ import { CanvasAuthors, CanvasDetails, CanvasDetailsChange, TimelineData, ChatSu
 import { NODE_BORDER_COLOR_OPTIONS } from "@/lib/node-style";
 import { SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MIN_HEIGHT, isSpecialNote } from "@/lib/note-style";
 import peek from "./PaperPeek.module.css";
+import styles from "./TimelineCanvas.module.css";
 import { NODE_DIMENSIONS, PADDING_X, PADDING_Y } from "@/lib/layout-constants";
 
 // The nearest the board's content may sit to its origin before everything is slid over.
@@ -21,7 +22,7 @@ const CANVAS_MIN_Y = PADDING_Y;
 
 import { TimelineNodeCard } from "./TimelineNode";
 import { TimelineEdgeLine } from "./TimelineEdge";
-import { TimelineNoteCard } from "./TimelineNote";
+import { TimelineNoteCard, type TextChange } from "./TimelineNote";
 import { TimelineNoteEdgeLine } from "./TimelineNoteEdge";
 import { GlobalChatPanel } from "./GlobalChatPanel";
 import { AddPaperDialog } from "./AddPaperDialog";
@@ -96,7 +97,14 @@ interface TimelineCanvasProps {
   graphId?: string | null;
   userId?: string | null;
   saveState?: "idle" | "saving" | "saved" | "error";
+  /** Version history: changes to mark, keyed like `authors`. Papers don't open while this is set. */
+  highlights?: Record<string, CanvasHighlight>;
+  /** Brings an item (keyed like `authors`) to the middle; a new `nonce` does it again. */
+  focusItem?: { key: string; nonce: number } | null;
 }
+
+/** A change marked on the canvas in the version history. */
+export interface CanvasHighlight { color: string; label: string; removed?: boolean; text?: TextChange[] }
 
 interface HoverPreviewState {
   nodeId: number;
@@ -134,6 +142,8 @@ export function TimelineCanvas({
   graphId,
   userId,
   saveState = "idle",
+  highlights,
+  focusItem,
 }: TimelineCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -720,14 +730,15 @@ export function TimelineCanvas({
     };
   }, [applyTransform]);
 
+  const isHistoryView = Boolean(highlights);
   const handleNodeClick = useCallback((id: number) => {
-    if (suppressNodeClickRef.current) return;
+    if (suppressNodeClickRef.current || isHistoryView) return;
     setActiveNodeId((prev) => (prev === id ? null : id));
     if (isMobileViewport) onGlobalChatOpenChange?.(false);
     setHoveredNode(null);
     setChatInput("");
     setIsThinking(Object.keys(activePaperStreamsRef.current).length > 0);
-  }, [isMobileViewport, onGlobalChatOpenChange]);
+  }, [isHistoryView, isMobileViewport, onGlobalChatOpenChange]);
 
   const clearHoverHideTimeout = useCallback(() => {
     if (hoverHideTimeoutRef.current) {
@@ -850,13 +861,26 @@ export function TimelineCanvas({
     [detailPanelWidth, getClampedDetailPanelWidth, isMobileViewport]
   );
 
+  /** Where a paper or note is on the canvas, by its key ("paper:<openalexId>", "note:<id>"). */
+  const itemFrame = (key: string) => {
+    if (key.startsWith("note:")) {
+      const note = fittedNotes[key.slice(5)];
+      return note && {
+        left: note.x, top: note.y, width: note.width ?? TIMELINE_NOTE_DEFAULT_WIDTH,
+        height: note.height ?? (isSpecialNote(note) ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT),
+      };
+    }
+    const node = allNodes.find((candidate) => `paper:${candidate.paper.openalexId}` === key);
+    return node && { left: node.x, top: node.y, ...NODE_DIMENSIONS };
+  };
+
   // Initial mount: fit-to-view on mobile, 1:1 centered on desktop
   useEffect(() => {
     if (containerRef.current && !hasCentered.current) {
       const { clientWidth, clientHeight } = containerRef.current;
       const isMobile = clientWidth <= TIMELINE_MOBILE_BREAKPOINT_PX; // matches globals.css 40rem breakpoint
       const fitZoom = Math.min(clientWidth / maxX, clientHeight / maxY, 1);
-      const initialZoom = isMobile ? fitZoom : 1;
+      const initialZoom = isMobile || isHistoryView ? fitZoom : 1;
       zoomRef.current = initialZoom;
       panRef.current = {
         x: (clientWidth - maxX * initialZoom) / 2,
@@ -866,7 +890,18 @@ export function TimelineCanvas({
       setZoomDisplay(Math.round(initialZoom * 100));
       hasCentered.current = true;
     }
-  }, [applyTransform, maxX, maxY]);
+  }, [applyTransform, isHistoryView, maxX, maxY]);
+
+  useEffect(() => {
+    const frame = focusItem && itemFrame(focusItem.key);
+    if (!frame) return;
+    // Close enough to read what changed.
+    zoomRef.current = Math.max(zoomRef.current, 0.8);
+    setZoomDisplay(Math.round(zoomRef.current * 100));
+    navigateFromMinimap(frame.left + frame.width / 2, frame.top + frame.height / 2);
+    // Only when asked to: redrawing or re-measuring must not move the view back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusItem]);
 
   const nodeArray = Object.values(data.nodes);
   const noteArray = allNotes;
@@ -2134,6 +2169,7 @@ export function TimelineCanvas({
                   key={note.id}
                   note={note}
                   authors={shownAuthors?.[`note:${note.id}`]}
+                  textChanges={highlights?.[`note:${note.id}`]?.text}
                   connectedNodeCount={noteConnectionCounts.get(note.id) ?? 0}
                   activeNodeId={activeNodeId}
                   isConnectedToActiveNode={noteIdsConnectedToActiveNode.has(note.id)}
@@ -2156,6 +2192,19 @@ export function TimelineCanvas({
               );
             })}
           </AnimatePresence>
+          {highlights && Object.entries(highlights).map(([key, highlight]) => {
+            const frame = itemFrame(key);
+            return frame && (
+              <div
+                key={key}
+                className={styles.highlight}
+                data-removed={highlight.removed ? "" : undefined}
+                style={{ ...frame, "--by": highlight.color } as React.CSSProperties}
+              >
+                <span>{highlight.label}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 

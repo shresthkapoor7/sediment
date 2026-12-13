@@ -589,6 +589,23 @@ class CanvasAuthorsResponse(BaseModel):
     items: dict[str, list[CanvasAuthor]]
 
 
+class CanvasVersion(BaseModel):
+    """One stretch of work by one author. `author` is null for what was there before the history began."""
+    id: int
+    startedAt: str
+    endedAt: str
+    restoredFrom: Optional[str] = None
+    author: Optional[CanvasAuthor] = None
+
+
+class CanvasVersionsResponse(BaseModel):
+    items: list[CanvasVersion]  # newest first
+
+
+class CanvasVersionData(BaseModel):
+    data: dict[str, Any]
+
+
 class GraphListItem(BaseModel):
     id: str
     query: str

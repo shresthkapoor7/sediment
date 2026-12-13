@@ -30,11 +30,21 @@ interface AppHeaderProps {
   setGraphTitleDraft: React.Dispatch<React.SetStateAction<string>>;
   handleReset: () => void;
   handleExport: () => void;
+  /** Omitted where the canvas has no history to show. */
+  onOpenVersionHistory?: () => void;
   handleShare: () => void | Promise<void>;
   handleToggleGlobalChat: () => void;
   startGraphTitleEdit: () => void;
   saveGraphTitle: () => void;
   cancelGraphTitleEdit: () => void;
+}
+
+function HistoryIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.500 8A5.500 5.500 0 1 0 4.300 3.900L2.500 5.500M2.500 2.500v3h3M8 5v3.200l2.200 1.300" />
+    </svg>
+  );
 }
 
 export function AppHeader({
@@ -56,6 +66,7 @@ export function AppHeader({
   setGraphTitleDraft,
   handleReset,
   handleExport,
+  onOpenVersionHistory,
   handleToggleGlobalChat,
   startGraphTitleEdit,
   saveGraphTitle,
@@ -265,6 +276,11 @@ export function AppHeader({
             {/* Canvas actions sit in the bar itself. */}
             {timelineData && (
               <>
+                {onOpenVersionHistory && (
+                  <button type="button" className="app-header-labeled-action desktop-only" onClick={onOpenVersionHistory} title="Version history" aria-label="Version history">
+                    <HistoryIcon />
+                  </button>
+                )}
                 <button type="button" className="app-header-labeled-action app-header-export" onClick={handleExport} title="Export markdown">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 13h10" /></svg>
                   <span className="app-header-action-label">Export</span>
@@ -576,6 +592,20 @@ export function AppHeader({
                     }}
                   />
                 </form>
+              )}
+
+              {timelineData && onOpenVersionHistory && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenVersionHistory();
+                    setMobileMenuOpen(false);
+                  }}
+                  style={{ display: "flex", alignItems: "center", gap: "0.625rem", width: "100%", padding: "0.625rem 0.5rem", background: "none", border: "none", borderRadius: "0.5rem", color: "var(--text-primary)", fontSize: "0.875rem", fontFamily: "var(--font-sans), sans-serif", fontWeight: 500, cursor: "pointer" }}
+                >
+                  <HistoryIcon />
+                  Version history
+                </button>
               )}
 
               {/* Export */}

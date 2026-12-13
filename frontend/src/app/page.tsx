@@ -16,6 +16,8 @@ import { whenIdle } from "@/lib/when-idle";
 
 // The graph view is never shown on the landing page — load its
 // chunks (which pull in the chat panel, paper reader, react-markdown and KaTeX) on demand.
+const VersionHistory = dynamic(() => import("@/components/VersionHistory").then((mod) => mod.VersionHistory), { ssr: false });
+const RestoredToast = dynamic(() => import("@/components/VersionHistory").then((mod) => mod.RestoredToast), { ssr: false });
 const TimelineCanvas = dynamic(
   () => import("@/components/TimelineCanvas").then((mod) => mod.TimelineCanvas),
   { ssr: false },
@@ -641,9 +643,9 @@ export default function Home() {
     clearHistory();
   }, [graphId, clearHistory]);
 
-  const showHistoryResult = useCallback((next: TimelineData | null) => {
+  const showHistoryResult = useCallback((next: TimelineData | null, restoredFrom?: string) => {
     if (!next) return;
-    pendingOpsRef.current.push({ op: { type: "restore", data: next }, via: "ui" });
+    pendingOpsRef.current.push({ op: { type: "restore", data: next, ...(restoredFrom ? { restoredFrom } : null) }, via: "ui" });
     timelineDataRef.current = next;
     setTimelineData(next);
     scheduleGraphUpdate(next, searchedQuery);
@@ -659,7 +661,23 @@ export default function Home() {
     if (current) showHistoryResult(redoHistory(current, steps));
   }, [redoHistory, showHistoryResult]);
 
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const closeVersions = useCallback(() => setVersionsOpen(false), []);
+  const [restoredAt, setRestoredAt] = useState<string | null>(null);
+  const clearRestoredAt = useCallback(() => setRestoredAt(null), []);
+  // What is still on its way to the server belongs in the history too.
+  const saveBeforeHistory = useCallback(async () => { if (graphId) await flushCanvasOps(graphId); }, [flushCanvasOps, graphId]);
+  const handleRestoreVersion = useCallback((data: TimelineData, versionTime: string) => {
+    const current = timelineDataRef.current;
+    if (!current) return;
+    recordHistory(current, { label: "Restored an earlier version" });
+    showHistoryResult(data, versionTime);
+    setVersionsOpen(false);
+    setRestoredAt(versionTime);
+  }, [recordHistory, showHistoryResult]);
+
   useEffect(() => {
+    if (versionsOpen) return; // undo would change the canvas behind the history
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
@@ -673,7 +691,7 @@ export default function Home() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleRedo, handleUndo]);
+  }, [handleRedo, handleUndo, versionsOpen]);
 
   // The agent named or described the canvas. Its instructions keep it off anything the researcher set unless
   // they ask, which is also why this cannot block it: "rename this canvas" has to work.
@@ -812,6 +830,7 @@ export default function Home() {
       setGraphTitleDraft={setGraphTitleDraft}
       handleReset={handleReset}
       handleExport={handleExport}
+      onOpenVersionHistory={graphId && canEditGraphTitle ? () => setVersionsOpen(true) : undefined}
       handleShare={handleShare}
       handleToggleGlobalChat={handleToggleGlobalChat}
       startGraphTitleEdit={startGraphTitleEdit}
@@ -1026,6 +1045,17 @@ export default function Home() {
           )}
         </AnimatePresence>
       </div>
+      {versionsOpen && graphId && timelineData && (
+        <VersionHistory
+          key={graphId}
+          graphId={graphId}
+          current={timelineData}
+          beforeLoad={saveBeforeHistory}
+          onRestore={handleRestoreVersion}
+          onClose={closeVersions}
+        />
+      )}
+      {restoredAt && <RestoredToast key={restoredAt} time={restoredAt} onDone={clearRestoredAt} />}
     </div>
   );
 }

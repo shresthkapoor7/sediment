@@ -9,9 +9,13 @@ import { MarkdownContent } from "./MarkdownContent";
 import bar from "./TimelineNode.module.css";
 import styles from "./TimelineNote.module.css";
 
+export interface TextChange { text: string; color?: string; removed?: boolean }
+
 interface TimelineNoteCardProps {
   note: TimelineNote;
   authors?: CanvasAuthor[];
+  /** In the version history: the text with what was written and removed marked in its author's colour. */
+  textChanges?: TextChange[];
   connectedNodeCount: number;
   activeNodeId?: number | null;
   isConnectedToActiveNode?: boolean;
@@ -40,6 +44,7 @@ interface TimelineNoteCardProps {
 export function TimelineNoteCard({
   note,
   authors,
+  textChanges,
   connectedNodeCount,
   activeNodeId,
   isConnectedToActiveNode = false,
@@ -290,6 +295,16 @@ export function TimelineNoteCard({
             disabled={readOnly || Boolean(specialNoteFileMissing)}
             onOpen={() => onOpenSpecialNote?.(note)}
           />
+        ) : textChanges ? (
+          <div className={`${styles.text} ${styles.changes}`}>
+            <div>
+              {textChanges.map((piece, index) => {
+                if (!piece.color) return <span key={index}>{piece.text}</span>;
+                const Tag = piece.removed ? "del" : "ins";
+                return <Tag key={index} style={{ "--by": piece.color } as React.CSSProperties}>{piece.text}</Tag>;
+              })}
+            </div>
+          </div>
         ) : !readOnly && isEditingText ? (
           // The hidden copy sizes the box, so the textarea grows with what is typed.
           <div className={styles.editor}>

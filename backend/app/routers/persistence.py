@@ -13,9 +13,12 @@ from ..services.special_notes import (
     format_special_note_storage_quota,
     redact_special_notes_from_shared_graph_data,
 )
-from ..services.canvas_authors import fold_authors
+from ..services.canvas_authors import author_of, fold_authors
 from ..models import (
     CanvasAuthorsResponse,
+    CanvasVersion,
+    CanvasVersionData,
+    CanvasVersionsResponse,
     CommitCanvasOpsRequest,
     CommitCanvasOpsResponse,
     GraphListItem,
@@ -191,6 +194,39 @@ async def get_graph_authors(graph_id: str, userId: str = Depends(current_actor_i
     if events is None:
         raise HTTPException(status_code=404, detail="graph not found")
     return CanvasAuthorsResponse(items=fold_authors(events, owner))
+
+
+@router.get("/graphs/{graph_id}/versions", response_model=CanvasVersionsResponse)
+async def list_graph_versions(graph_id: str, userId: str = Depends(current_actor_id)):
+    """The canvas's version history, newest first, without the canvases themselves."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        rows = await get_db().rpc("list_canvas_versions", {"p_graph_id": graph, "p_user_id": owner})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas versions failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load the version history.") from e
+    if rows is None:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasVersionsResponse(items=[
+        CanvasVersion(id=row["id"], startedAt=row["startedAt"], endedAt=row["endedAt"], restoredFrom=row.get("restoredFrom"),
+                      author=author_of(row, owner) if row.get("via") else None)
+        for row in rows
+    ])
+
+
+@router.get("/graphs/{graph_id}/versions/{version_id}", response_model=CanvasVersionData)
+async def get_graph_version(graph_id: str, version_id: int, userId: str = Depends(current_actor_id)):
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        data = await get_db().rpc("get_canvas_version", {"p_graph_id": graph, "p_user_id": owner, "p_version_id": version_id})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas version failed for graph_id=%r version_id=%r", graph_id, version_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load this version.") from e
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=404, detail="version not found")
+    return CanvasVersionData(data=data)
 
 
 @router.post("/graphs/{graph_id}/share", response_model=ShareGraphResponse)

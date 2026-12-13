@@ -11,3 +11,7 @@
 /* The author row brings its own space below. */
 .text:has(~ .foot), .editor:has(~ .foot) > * { padding-bottom: .25rem; }
 .foot { display: flex; justify-content: flex-end; flex-shrink: 0; padding: 0 .875rem .875rem; }
+
+.changes { color: var(--text-primary); white-space: pre-wrap; user-select: text; }
+.changes ins { color: var(--by); background: color-mix(in srgb, var(--by) 16%, transparent); text-decoration: none; }
+.changes del { color: var(--by); text-decoration: line-through; }

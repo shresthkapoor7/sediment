@@ -24,8 +24,8 @@ export type CanvasOp =
   | ({ type: "lineage_changes"; changes: LineageChange[] } & Locked)
   | { type: "note_changes"; changes: TimelineNoteChange[] }
   | { type: "node_color_changes"; changes: TimelineNodeColorChange[] }
-  /** Undo and redo put back a whole earlier state of the canvas. */
-  | { type: "restore"; data: TimelineData };
+  /** Undo, redo and the version history put back a whole earlier state. `restoredFrom` is the time of that version. */
+  | { type: "restore"; data: TimelineData; restoredFrom?: string };
 export type CanvasOpSource = "ui" | "agent" | "mcp";
 
 export const MAX_OPS_PER_COMMIT = 200;
@@ -39,6 +39,8 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const optStr = (v: unknown) => v === undefined || isStr(v);
 const optNodeId = (v: unknown) => v === undefined || v === null || isNum(v);
 const strArr = (v: unknown) => Array.isArray(v) && v.every(isStr);
+// Read by the database as a timestamp, so only the full ISO form.
+const isTimestamp = (v: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/.test(v) && !Number.isNaN(Date.parse(v));
 const arrOf = (v: unknown, item: (x: unknown) => boolean) => Array.isArray(v) && v.every(item);
 const isNote = (v: unknown) => isObj(v) && isStr(v.id) && isNum(v.x) && isNum(v.y);
 const isPaper = (v: unknown) => isObj(v) && isStr(v.openalexId);
@@ -72,7 +74,7 @@ const VALIDATORS: Record<CanvasOp["type"], (op: Obj) => boolean> = {
   note_changes: (o) => arrOf(o.changes, (c) => isObj(c) && Array.isArray(c.createdNotes) && Array.isArray(c.updatedNotes)
     && strArr(c.deletedNoteIds) && Array.isArray(c.connections) && Array.isArray(c.disconnections)),
   node_color_changes: (o) => arrOf(o.changes, (c) => isObj(c) && isStr(c.paperId) && (c.borderColor === null || isStr(c.borderColor))),
-  restore: (o) => isTimelineData(o.data),
+  restore: (o) => isTimelineData(o.data) && (o.restoredFrom === undefined || (isStr(o.restoredFrom) && isTimestamp(o.restoredFrom))),
 };
 
 /** Checks the op's type and every field the reducer relies on. The reducer ignores ops that point at missing items. */

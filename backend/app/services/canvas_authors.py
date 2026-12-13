@@ -18,6 +18,19 @@ def _joined(authors: Authors, author: dict[str, Any]) -> Authors:
     return authors if author in authors else [*authors, author]
 
 
+def author_of(event: dict[str, Any], viewer_id: str) -> dict[str, Any]:
+    """The person, agent or app behind a row of the operation log or version history."""
+    return {
+        "via": event["via"],
+        # Browser edits were made before signing in, by the person who then claimed the canvas.
+        "isYou": event.get("actorId") == viewer_id or event.get("actorKind") == "browser",
+        "name": event.get("actorName"),
+        "avatar": event.get("actorAvatar"),
+        "app": event.get("app"),
+        "isClaude": bool(event.get("isClaude")),
+    }
+
+
 def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Authors]:
     """Replays the events from `canvas_author_events` into `{item key: everyone who worked on it, first to last}`.
 
@@ -44,15 +57,7 @@ def fold_authors(events: list[dict[str, Any]], viewer_id: str) -> dict[str, Auth
         for key in event.get("removed") or []:
             if key and (authors := current.pop(item_key(key), None)):
                 removed[item_key(key)] = authors
-        author = {
-            "via": event["via"],
-            # Browser edits were made before signing in, by the person who then claimed the canvas.
-            "isYou": event.get("actorId") == viewer_id or event.get("actorKind") == "browser",
-            "name": event.get("actorName"),
-            "avatar": event.get("actorAvatar"),
-            "app": event.get("app"),
-            "isClaude": bool(event.get("isClaude")),
-        }
+        author = author_of(event, viewer_id)
         added = {item_key(key) for key in event.get("added") or [] if key}
         for key in added - current.keys():
             current[key] = [author]

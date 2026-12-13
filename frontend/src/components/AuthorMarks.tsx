@@ -7,7 +7,7 @@ const MAX_SHOWN = 3;
 const initial = (text: string) => text.trim().slice(0, 1).toUpperCase();
 
 /** "Shresth", "Shresth’s Claude" or "Shresth’s Sediment agent". */
-function describe(author: CanvasAuthor): string {
+export function describeAuthor(author: CanvasAuthor): string {
   const person = author.name?.trim().split(/\s+/)[0];
   if (author.via === "ui") return person || "Someone else";
   const tool = author.via === "agent" ? "Sediment agent" : author.app || "connected app";
@@ -25,7 +25,7 @@ export const hasAuthorMarks = (authors?: CanvasAuthor[]) => shown(authors).lengt
 export function AuthorMarks({ authors }: { authors?: CanvasAuthor[] }) {
   const list = shown(authors);
   if (!list.length) return null;
-  const label = list.map(describe).join(", ");
+  const label = list.map(describeAuthor).join(", ");
   // With too many to fit, the most recent ones stay.
   const hidden = list.length > MAX_SHOWN ? list.length - MAX_SHOWN : 0;
   return (
