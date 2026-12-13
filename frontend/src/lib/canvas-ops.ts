@@ -29,6 +29,7 @@ export type CanvasOp =
 export type CanvasOpSource = "ui" | "agent" | "mcp";
 
 export const MAX_OPS_PER_COMMIT = 200;
+export const MAX_GRAPH_DESCRIPTION_LENGTH = 500;
 
 // Boundary validation: ops arrive as JSON from the browser, so check every field the reducer reads.
 type Obj = Record<string, unknown>;
