@@ -155,7 +155,7 @@ export function TimelineCanvas({
 
   const [zoomDisplay, setZoomDisplay] = useState(1);
   const [minimapEnabled, setMinimapEnabled] = useState(true);
-  const [authorMarksEnabled, setAuthorMarksEnabled] = useState(true);
+  const [authorMarksEnabled, setAuthorMarksEnabled] = useState(false);
   const viewListenersRef = useRef(new Set<() => void>());
   const [addPaperOpen, setAddPaperOpen] = useState(false);
   const [agentMentionRequest, setAgentMentionRequest] = useState<{ paperId: string; nonce: number; quote?: string } | null>(null);
@@ -458,9 +458,9 @@ export function TimelineCanvas({
         // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate the persisted minimap preference.
         setMinimapEnabled(false);
       }
-      if (window.localStorage.getItem(AUTHORS_STORAGE_KEY) === "false") setAuthorMarksEnabled(false);
+      if (window.localStorage.getItem(AUTHORS_STORAGE_KEY) === "true") setAuthorMarksEnabled(true);
     } catch {
-      // Storage can be blocked; both just stay on.
+      // Storage can be blocked; both just keep their defaults.
     }
   }, []);
 
