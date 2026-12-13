@@ -30,7 +30,7 @@ export function AuthorMark({ author }: { author?: CanvasAuthor }) {
           : <span className={styles.person}>{initial(author.name || author.app || "S")}</span>}
         {author.via !== "ui" && (
           <span className={styles.badge}>
-            {author.via === "agent" ? <LogoMark width="9" height="9" strokeWidth="22" /> : author.isClaude ? <ClaudeMark className={styles.claude} width="9" height="9" /> : initial(author.app || "?")}
+            {author.via === "agent" ? <LogoMark width="12" height="12" strokeWidth="22" /> : author.isClaude ? <ClaudeMark className={styles.claude} width="12" height="12" /> : <span className={styles.app}>{initial(author.app || "?")}</span>}
           </span>
         )}
       </span>

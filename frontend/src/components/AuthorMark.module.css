@@ -4,5 +4,7 @@
 .picture { position: relative; width: 22px; height: 22px; flex-shrink: 0; }
 .person { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--border-hover); color: var(--text-primary); font: 600 10px/1 var(--font-sans), sans-serif; }
 /* Sits on the picture's bottom-right quarter. */
-.badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; background: var(--bg-primary); color: var(--text-primary); font: 600 8px/1 var(--font-sans), sans-serif; }
+.badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 13px; height: 13px; color: var(--text-primary); }
+/* Apps without a known logo: their initial needs a fill to be readable over the picture. */
+.app { display: grid; place-items: center; width: 12px; height: 12px; border-radius: 4px; background: var(--text-primary); color: var(--bg-primary); font: 600 8px/1 var(--font-sans), sans-serif; }
 .claude { color: #d97757; }
