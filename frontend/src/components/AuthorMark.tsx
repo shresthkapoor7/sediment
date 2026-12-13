@@ -1,4 +1,5 @@
 import type { CanvasAuthor } from "@/lib/types";
+import { ClaudeMark } from "./ClaudeMark";
 import { LogoMark } from "./LogoMark";
 import styles from "./AuthorMark.module.css";
 
@@ -29,11 +30,7 @@ export function AuthorMark({ author }: { author?: CanvasAuthor }) {
           : <span className={styles.person}>{initial(author.name || author.app || "S")}</span>}
         {author.via !== "ui" && (
           <span className={styles.badge}>
-            {author.via === "agent" ? <LogoMark width="9" height="9" strokeWidth="22" /> : author.isClaude ? (
-              <svg className={styles.claude} width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
-              </svg>
-            ) : initial(author.app || "?")}
+            {author.via === "agent" ? <LogoMark width="9" height="9" strokeWidth="22" /> : author.isClaude ? <ClaudeMark className={styles.claude} width="9" height="9" /> : initial(author.app || "?")}
           </span>
         )}
       </span>
