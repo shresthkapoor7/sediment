@@ -13,7 +13,7 @@ function describe(author: CanvasAuthor): string {
 }
 
 /**
- * Who put an item on the canvas: the person's picture, plus the symbol of the agent or app that acted for them.
+ * Who put an item on the canvas: the person's picture, with the agent or app that acted for them as a badge on its corner.
  * Hovering spells it out. Your own additions by hand carry no mark, so it points out the exceptions.
  */
 export function AuthorMark({ author }: { author?: CanvasAuthor }) {
@@ -22,17 +22,21 @@ export function AuthorMark({ author }: { author?: CanvasAuthor }) {
   return (
     <span className={styles.mark} role="img" aria-label={`Added by ${label}`}>
       <span className={styles.label} aria-hidden="true">{label}</span>
-      {author.avatar
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img className={styles.person} src={author.avatar} alt="" referrerPolicy="no-referrer" draggable={false} />
-        : author.name && <span className={styles.person} aria-hidden="true">{initial(author.name)}</span>}
-      {author.via === "agent" ? (
-        <LogoMark width="13" height="13" strokeWidth="16" />
-      ) : author.via === "mcp" && (author.isClaude ? (
-        <svg className={styles.claude} width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-          <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
-        </svg>
-      ) : <span className={styles.app} aria-hidden="true">{initial(author.app || "?")}</span>)}
+      <span className={styles.picture} aria-hidden="true">
+        {author.avatar
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img className={styles.person} src={author.avatar} alt="" referrerPolicy="no-referrer" draggable={false} />
+          : <span className={styles.person}>{initial(author.name || author.app || "S")}</span>}
+        {author.via !== "ui" && (
+          <span className={styles.badge}>
+            {author.via === "agent" ? <LogoMark width="9" height="9" strokeWidth="22" /> : author.isClaude ? (
+              <svg className={styles.claude} width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
+              </svg>
+            ) : initial(author.app || "?")}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

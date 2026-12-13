@@ -1,8 +1,8 @@
-.mark { display: inline-flex; align-items: center; gap: 5px; height: 16px; flex-shrink: 0; color: var(--text-secondary); }
-.mark svg { flex-shrink: 0; }
+.mark { display: inline-flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; color: var(--text-secondary); }
 .label { display: none; font: 500 11px/16px var(--font-sans), sans-serif; white-space: nowrap; }
 .mark:hover .label { display: inline; }
+.picture { position: relative; width: 22px; height: 22px; flex-shrink: 0; }
+.person { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: var(--border-hover); color: var(--text-primary); font: 600 10px/1 var(--font-sans), sans-serif; }
+/* Sits on the picture's bottom-right quarter. */
+.badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; background: var(--bg-primary); color: var(--text-primary); font: 600 8px/1 var(--font-sans), sans-serif; }
 .claude { color: #d97757; }
-.person, .app { display: grid; place-items: center; width: 16px; height: 16px; flex-shrink: 0; object-fit: cover; background: color-mix(in srgb, var(--text-primary) 14%, transparent); color: var(--text-primary); font: 600 9px/1 var(--font-sans), sans-serif; }
-.person { border-radius: 50%; }
-.app { border-radius: 4px; }
