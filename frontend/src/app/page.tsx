@@ -34,6 +34,7 @@ import {
   LAST_GRAPH_ID_KEY,
   registerAnonymousUser,
   shareGraph,
+  updateCanvasDetails,
   updateSavedGraph,
 } from "@/lib/api";
 import { useHoverPreviewToggle } from "@/lib/hover-preview";
@@ -337,12 +338,12 @@ export default function Home() {
 
       saveTimeoutRef.current = window.setTimeout(() => {
         void flushCanvasOps(graphId)
-          // The canvas data went as operations; the title, query and counts still go as one small update.
+          // The canvas data went as operations, which also update the paper count. The title and description are
+          // only sent when they are edited here: this tab's copy may be older than one saved elsewhere.
           .then(() => updateSavedGraph(graphId, {
             userId,
             query: nextQuery,
             seedPaperId: selectedSeedOpenalexId ?? nextData.nodes[nextData.rootId]?.paper.openalexId ?? null,
-            metadata: buildMetadata(nextQuery, nextData, graphTitleRef.current || nextQuery),
           }))
           .then(() => {
             setSaveState("saved");
@@ -355,7 +356,7 @@ export default function Home() {
           });
       }, 700);
     },
-    [buildMetadata, flushCanvasOps, graphId, selectedSeedOpenalexId, userId],
+    [flushCanvasOps, graphId, selectedSeedOpenalexId, userId],
   );
 
   const canEditGraphTitle = Boolean(
@@ -413,10 +414,7 @@ export default function Home() {
     setSaveState("saving");
     isSavingGraphTitleRef.current = true;
 
-    void updateSavedGraph(graphId, {
-      userId,
-      metadata: buildMetadata(searchedQuery, timelineData, nextTitle),
-    })
+    void updateCanvasDetails(graphId, { title: nextTitle, setBy: "user" })
       .then(() => {
         setSaveState("saved");
         saveStateTimeoutRef.current = window.setTimeout(() => {
@@ -434,13 +432,11 @@ export default function Home() {
         isSavingGraphTitleRef.current = false;
       });
   }, [
-    buildMetadata,
     canEditGraphTitle,
     cancelGraphTitleEdit,
     graphId,
     graphTitle,
     graphTitleDraft,
-    searchedQuery,
     timelineData,
     userId,
   ]);
@@ -458,10 +454,7 @@ export default function Home() {
     descriptionSetByRef.current = "user";
     setDescriptionSetBy("user");
     setSaveState("saving");
-    void updateSavedGraph(graphId, {
-      userId,
-      metadata: buildMetadata(searchedQuery, timelineData, graphTitleRef.current || searchedQuery),
-    })
+    void updateCanvasDetails(graphId, { description: next, setBy: "user" })
       .then(() => {
         if (!ownsScreen()) return;
         setSaveState("saved");
@@ -476,7 +469,7 @@ export default function Home() {
         setDescriptionSetBy(previousSetBy);
         setSaveState("error");
       });
-  }, [buildMetadata, graphId, searchedQuery, timelineData, userId]);
+  }, [graphId, timelineData, userId]);
 
 
   // A new canvas starts empty. The query becomes the first message to the agent, which decides with
@@ -712,37 +705,33 @@ export default function Home() {
   // The agent named or described the canvas. Its instructions keep it off anything the researcher set unless
   // they ask, which is also why this cannot block it: "rename this canvas" has to work.
   const handleAgentCanvasDetails = useCallback((details: CanvasDetailsChange) => {
-    const current = timelineDataRef.current;
-    if (!graphId || !userId || !current) return;
+    if (!graphId || !userId || !timelineDataRef.current) return;
     const title = details.title?.trim();
     const description = details.description?.trim();
-    let changed = false;
+    const changes: Parameters<typeof updateCanvasDetails>[1] = { setBy: "agent" };
     if (title && title !== graphTitleRef.current) {
       graphTitleRef.current = title;
       setGraphTitle(title);
       titleSetByRef.current = "agent";
       setTitleSetBy("agent");
-      changed = true;
+      changes.title = title;
     }
     if (description && description !== graphDescriptionRef.current) {
       graphDescriptionRef.current = description;
       setGraphDescription(description);
       descriptionSetByRef.current = "agent";
       setDescriptionSetBy("agent");
-      changed = true;
+      changes.description = description;
     }
-    if (!changed) return;
+    if (changes.title === undefined && changes.description === undefined) return;
     setSaveState("saving");
-    void updateSavedGraph(graphId, {
-      userId,
-      metadata: buildMetadata(searchedQuery, current, graphTitleRef.current || searchedQuery),
-    })
+    void updateCanvasDetails(graphId, changes)
       .then(() => {
         setSaveState("saved");
         saveStateTimeoutRef.current = window.setTimeout(() => setSaveState("idle"), 1800);
       })
       .catch(() => setSaveState("error"));
-  }, [buildMetadata, graphId, searchedQuery, userId]);
+  }, [graphId, userId]);
 
   const canvasDetails = useMemo(() => ({
     title: graphTitle || searchedQuery,

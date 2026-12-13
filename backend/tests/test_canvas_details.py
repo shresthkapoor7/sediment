@@ -27,6 +27,10 @@ class CanvasDetailsTests(unittest.IsolatedAsyncioTestCase):
         _, db = await self.update({}, description="")
         self.assertEqual(db.rpc.await_args.args[1]["p_patch"], {"description": "", "descriptionSetBy": "user"})
 
+    async def test_the_agents_choice_is_marked_as_its_own(self):
+        _, db = await self.update({}, title="New", setBy="agent")
+        self.assertEqual(db.rpc.await_args.args[1]["p_patch"], {"title": "New", "titleSetBy": "agent"})
+
     async def test_nothing_to_change_and_unknown_canvas(self):
         for result, fields, status in (({}, {}, 400), (None, {"title": "x"}, 404)):
             with self.assertRaises(HTTPException) as caught:

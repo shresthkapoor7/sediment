@@ -164,11 +164,10 @@ async def update_graph_details(graph_id: str, req: UpdateCanvasDetailsRequest, u
     graph = _normalise_uuid(graph_id, "graphId")
     owner = _normalise_uuid(userId, "userId")
     patch: dict[str, str] = {}
-    # Marked as the researcher's own, so the in-app agent does not replace it later.
     if req.title is not None:
-        patch.update(title=req.title, titleSetBy="user")
+        patch.update(title=req.title, titleSetBy=req.setBy)
     if req.description is not None:
-        patch.update(description=req.description, descriptionSetBy="user")
+        patch.update(description=req.description, descriptionSetBy=req.setBy)
     if not patch:
         raise HTTPException(status_code=400, detail="title or description required")
     try:

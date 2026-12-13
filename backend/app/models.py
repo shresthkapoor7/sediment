@@ -559,9 +559,11 @@ class GraphRecord(BaseModel):
 
 
 class UpdateCanvasDetailsRequest(StrictRequestModel):
-    """A title or description the researcher asked for; a field left out stays as it is."""
-    title: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    """A new title, description or both; a field left out stays as it is."""
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
     description: Optional[str] = Field(default=None, max_length=500)
+    # Who chose it: the in-app agent must not replace what the researcher set (or asked a connected app for).
+    setBy: Literal["user", "agent"] = "user"
 
 
 class CanvasDetailsResponse(BaseModel):

@@ -491,6 +491,18 @@ export async function fetchCanvasVersionData(graphId: string, { id, version }: P
   return ((await response.json()) as { data: TimelineData }).data;
 }
 
+/** Changes a canvas's title, description or both, leaving everything else (and whatever others just saved) alone. */
+export async function updateCanvasDetails(
+  graphId: string, details: { title?: string; description?: string; setBy: "user" | "agent" },
+): Promise<void> {
+  const response = await apiFetch(`${API_BASE}/api/graphs/${encodeURIComponent(graphId)}/details`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...identityHeaders() },
+    body: JSON.stringify(details),
+  });
+  if (!response.ok) throw new APIError((await readErrorDetail(response)) || `Update failed with status ${response.status}`, response.status);
+}
+
 export async function updateSavedGraph(
   graphId: string,
   input: {
