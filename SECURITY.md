@@ -14,7 +14,7 @@ Instead, report them privately using GitHub's private vulnerability reporting fo
 2. Select **Report a vulnerability**.
 3. Include what you found, affected pages or endpoints, steps to reproduce, and any impact you can confirm.
 
-If private vulnerability reporting is not available, contact the maintainer (@shresthkapoor7) through GitHub and share only the minimum details needed to start a private conversation.
+If the **Report a vulnerability** action is not available, contact the maintainer (@shresthkapoor7) privately through GitHub and share only the minimum details needed to start a private conversation. Do not disclose vulnerability details in public issues, comments, or pull requests.
 
 ## What to expect
 
