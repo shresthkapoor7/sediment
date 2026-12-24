@@ -8,6 +8,13 @@
 
 Find papers, lay them out, and build up a picture of a field with an AI agent working beside you.
 
+<a href="https://github.com/shresthkapoor7/sediment/actions/workflows/test.yml">
+  <img src="https://github.com/shresthkapoor7/sediment/actions/workflows/test.yml/badge.svg?branch=main" alt="Build status" />
+</a>
+<a href="./LICENSE">
+  <img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="AGPL-3.0 license" />
+</a>
+
 [**Try it → sediment-ai.com**](https://www.sediment-ai.com/)
 
 <a href="https://www.sediment-ai.com/"><img src="./assets/demo.gif" alt="The Sediment agent searching OpenAlex, laying papers out on a canvas, linking them, and tracing a paper's lineage in a second chat" width="860" /></a>
