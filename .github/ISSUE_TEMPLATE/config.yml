@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/shresthkapoor7/sediment/security/policy
+    about: Report security vulnerabilities privately via the Security tab's "Report a vulnerability" action, or contact @shresthkapoor7 privately through GitHub.
