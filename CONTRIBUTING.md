@@ -40,3 +40,4 @@ Follow [docs/development.md](docs/development.md) to run the frontend and backen
 ## License
 
 By contributing you agree that your work is released under the project's [AGPL-3.0 license](LICENSE).
+
