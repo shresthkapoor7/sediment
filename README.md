@@ -30,6 +30,7 @@ Sediment turns literature review into an infinite spatial canvas. Search OpenAle
 - **Start from a question.** Type what you are working on. The agent asks what you are after and adds papers one conversation at a time, instead of dumping a graph nobody asked for.
 - **Lay it out your way.** Drag papers anywhere, group them into named clusters, and leave unrelated work as its own island. You are the one who connects them.
 - **Keep your thinking next to the papers.** Notes, questions, todos and contradictions sit on the canvas and link to the papers they are about. Attach PDFs, images and spreadsheets as file notes.
+- **Ask for a picture of it.** When you ask, the agent makes an artifact: a small chart, timeline, table or diagram that sits on the canvas as a note, with its sources listed. It runs sandboxed in your browser, with no network access.
 - **Ask about anything on the board.** Tag papers with `@`, ask how they relate, what one builds on, or what cites it. The agent answers from real OpenAlex data and changes the canvas as it goes.
 - **Follow new research.** A feed of new papers for your interests, from arXiv, bioRxiv, medRxiv, journals and more. Mark the ones you like, ask the feed assistant about them, and turn them into a workspace in one click.
 - **Never lose your place.** Undo and redo every change, several chats per canvas, a minimap, workspaces you can sort into categories, and export to Markdown.
@@ -61,6 +62,10 @@ cd frontend && npm install && npm run dev
 ## Contributing
 
 Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Thanks
+
+Sediment borrows ideas from two projects we like a lot. [Excalidraw](https://github.com/excalidraw/excalidraw) inspired the canvas: its plain, hand-made look and the minimap. [T3 Code](https://github.com/pingdotgg/t3code) inspired artifacts, which work like its in-chat HTML previews, and citing text from a reply. Thank you to both teams.
 
 ## License
 
