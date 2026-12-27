@@ -1,7 +1,11 @@
 import { TimelineNote, TimelineNoteKind } from "./types";
 
 export const TIMELINE_NOTE_DEFAULT_WIDTH = 300;
-export const TIMELINE_NOTE_MIN_HEIGHT = 176;
+/** Until resized by hand, text notes are as tall as their text, between these; longer ones scroll. */
+export const TIMELINE_NOTE_MIN_HEIGHT = 104;
+export const TIMELINE_NOTE_MAX_HEIGHT = 640;
+/** How small a text note can be dragged. */
+export const TIMELINE_NOTE_RESIZE_MIN_HEIGHT = 80;
 export const SPECIAL_NOTE_MIN_HEIGHT = 316;
 
 export function isSpecialNote(note: Pick<TimelineNote, "kind" | "specialNote">): boolean {
@@ -18,36 +22,36 @@ export const NOTE_COLOR_OPTIONS: Array<{
   {
     key: "paper",
     label: "Paper",
-    background: "var(--bg-secondary)",
-    border: "var(--border)",
-    accent: "var(--accent)",
+    background: "var(--note-paper)",
+    border: "transparent",
+    accent: "var(--text-secondary)",
   },
   {
     key: "amber",
     label: "Amber",
-    background: "color-mix(in srgb, var(--cat-amber) 10%, var(--bg-secondary) 90%)",
-    border: "color-mix(in srgb, var(--cat-amber) 34%, var(--border) 66%)",
+    background: "var(--note-amber)",
+    border: "transparent",
     accent: "var(--cat-amber)",
   },
   {
     key: "blue",
     label: "Blue",
-    background: "color-mix(in srgb, var(--cat-blue) 10%, var(--bg-secondary) 90%)",
-    border: "color-mix(in srgb, var(--cat-blue) 32%, var(--border) 68%)",
+    background: "var(--note-blue)",
+    border: "transparent",
     accent: "var(--cat-blue)",
   },
   {
     key: "green",
     label: "Green",
-    background: "color-mix(in srgb, var(--cat-green) 10%, var(--bg-secondary) 90%)",
-    border: "color-mix(in srgb, var(--cat-green) 30%, var(--border) 70%)",
+    background: "var(--note-green)",
+    border: "transparent",
     accent: "var(--cat-green)",
   },
   {
     key: "rose",
     label: "Rose",
-    background: "color-mix(in srgb, var(--cat-rose) 10%, var(--bg-secondary) 90%)",
-    border: "color-mix(in srgb, var(--cat-rose) 32%, var(--border) 68%)",
+    background: "var(--note-rose)",
+    border: "transparent",
     accent: "var(--cat-rose)",
   },
 ];

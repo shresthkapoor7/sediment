@@ -194,28 +194,6 @@ body {
   display: none;
 }
 
-.app-header-mobile-dock-brand {
-  display: none;
-}
-
-@media (max-width: 40rem) {
-  .app-header-landing .app-header-mobile-dock-brand {
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: var(--accent);
-    cursor: pointer;
-  }
-}
-
-@media (min-width: 40.0625rem) {
-  .app-header-landing .app-header-labeled-action.app-header-mobile-dock-brand {
-    display: none !important;
-  }
-}
-
 .app-header-landing .app-header-actions {
   position: absolute;
   left: 50%;
@@ -393,14 +371,12 @@ body {
     gap: 0 !important;
   }
 
+  /* Canvas header: a full-width bar. Sidebar toggle and title on the left, credits and menu on the right. */
   .app-header-graph {
-    position: absolute !important;
-    inset: 0 0 auto !important;
     width: 100%;
-    min-height: 0 !important;
-    padding: 0 !important;
+    min-height: 3rem !important;
+    padding: 0 0.75rem !important;
     border-bottom: none !important;
-    background: transparent !important;
     box-shadow: none !important;
   }
 
@@ -410,20 +386,30 @@ body {
   }
 
   .app-header-graph .app-header-actions {
-    position: absolute;
-    top: 0.75rem;
-    left: 50%;
-    transform: translateX(-50%);
+    flex: 1 1 auto;
+    min-width: 0;
     gap: 0.25rem !important;
-    width: max-content;
-    max-width: calc(100vw - 2rem);
-    padding: 0.3125rem 0.375rem;
-    border: 0.0625rem solid color-mix(in srgb, var(--border) 72%, transparent);
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--bg-primary) 88%, transparent);
-    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.10);
-    backdrop-filter: blur(16px);
-    transition: padding 200ms ease, gap 200ms ease;
+  }
+
+  .app-header-graph .app-header-actions > div:not(.desktop-only) {
+    order: -1;
+  }
+
+  .app-header-graph .app-header-credit {
+    margin-left: auto;
+  }
+
+  .app-header.app-header-graph .app-header-graph-compact-toggle {
+    display: none !important;
+  }
+
+  .app-header.app-header-graph .app-header-graph-icon-action {
+    border: none !important;
+  }
+
+  .app-header-graph button:focus-visible {
+    outline: 1px solid var(--border-hover);
+    outline-offset: 0;
   }
 
   .app-header-graph .desktop-only {
@@ -466,67 +452,66 @@ body {
   .app-header-graph-query {
     display: inline-block;
     min-width: 0;
-    max-width: min(22vw, 20rem);
-    padding-bottom: 0.0625rem;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-width: min(32vw, 26rem);
+    padding: 0.3125rem 0.625rem;
     overflow: hidden;
-    border-bottom: 0.0625rem solid color-mix(in srgb, var(--text-secondary) 48%, transparent);
-    color: var(--text-secondary);
-    font-family: var(--font-mono), monospace;
-    font-size: 0.75rem;
+    border: none;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.02em;
+    line-height: 1.25rem;
     text-overflow: ellipsis;
     white-space: nowrap;
-    transition: max-width 200ms ease, opacity 150ms ease, padding 200ms ease, border-color 150ms ease;
+    transition: background 150ms ease, opacity 150ms ease;
   }
 
   .app-header-graph-title-button {
-    border: none;
-    background: transparent;
     cursor: text;
-    text-align: left;
+    text-align: center;
   }
 
   .app-header-graph-title-button:hover {
-    border-bottom-color: var(--accent);
-    color: var(--text-primary);
+    background: var(--bg-tertiary);
   }
 
   .app-header-graph-title-form {
-    min-width: 0;
-    max-width: min(22vw, 20rem);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(32vw, 26rem);
   }
 
   .app-header-graph-title-input {
     width: 100%;
-    min-width: 8rem;
     box-sizing: border-box;
-    padding: 0 0 0.0625rem;
+    padding: 0.3125rem 0.625rem;
     border: none;
-    border-bottom: 0.0625rem solid var(--accent);
+    border-radius: 0.5rem;
     outline: none;
-    background: transparent;
+    background: var(--bg-tertiary);
     color: var(--text-primary);
-    font-family: var(--font-mono), monospace;
-    font-size: 0.75rem;
+    font-family: inherit;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.02em;
+    line-height: 1.25rem;
+    text-align: center;
   }
 
   .app-header-compact .app-header-graph-query {
-    max-width: 0;
-    padding-bottom: 0;
-    border-bottom-color: transparent;
     opacity: 0;
   }
 
   .app-header-graph .app-header-credit-indicator {
     border: none;
     background: transparent;
-  }
-
-  .app-header-graph .app-header-github-action {
-    display: none !important;
   }
 
   .app-header-graph .app-header-graph-icon-action,
@@ -587,32 +572,6 @@ body {
   opacity: 1;
 }
 
-.app-header-compact .app-header-graph-session-theme .app-header-action-label {
-  max-width: 7rem;
-  opacity: 1;
-}
-
-.app-header-compact .app-header-mobile-menu-theme .app-header-action-label {
-  max-width: 7rem;
-  opacity: 1;
-}
-
-.app-header-mobile-menu-theme {
-  box-sizing: border-box;
-  min-height: 2.5rem;
-  height: auto !important;
-  padding: 0.625rem 0.5rem !important;
-  color: var(--text-primary) !important;
-  font-family: var(--font-sans), sans-serif !important;
-  font-size: 0.875rem !important;
-  font-weight: 500 !important;
-}
-
-.app-header-mobile-menu-theme svg {
-  width: 0.9375rem !important;
-  height: 0.9375rem !important;
-}
-
 .app-header-credit-indicator {
   display: flex;
   align-items: center;
@@ -625,12 +584,12 @@ body {
   box-sizing: border-box;
 }
 
-.app-header-landing .app-header-credit-indicator {
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-indicator {
   border: none;
   background: transparent;
 }
 
-.app-header-landing .app-header-credit {
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit {
   order: 1;
   margin-left: 0.125rem;
 }
@@ -789,10 +748,20 @@ body {
 }
 
 button:focus-visible,
-a:focus-visible,
-input:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+/* Text fields never get a focus ring, glow or border change. */
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 /* ── Typography ── */
@@ -839,7 +808,6 @@ html[data-theme="dark"] .notfound-shell {
   height: 2.75rem;
   color: var(--accent);
 }
-
 
 .notfound-code {
   margin: 0;
@@ -999,6 +967,7 @@ details[open] > .chat-trace-summary::before {
 }
 
 .landing-scroll-root {
+  z-index: 1;
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
@@ -1018,9 +987,7 @@ details[open] > .chat-trace-summary::before {
 }
 
 html[data-theme="dark"] .landing-shell,
-html[data-theme="dark"] .feeds-shell,
-html[data-theme="dark"] .canvas-shell,
-html[data-theme="dark"] .graph-loading-shell {
+html[data-theme="dark"] .feeds-shell {
   --accent: #4B8BF4;
   --accent-hover: #6BA2F7;
   --accent-soft: rgba(75, 139, 244, 0.14);
@@ -1028,9 +995,7 @@ html[data-theme="dark"] .graph-loading-shell {
   --edge-color-active: #4B8BF4;
 }
 
-html[data-theme="dark"] .canvas-shell,
-html[data-theme="dark"] .feeds-shell,
-html[data-theme="dark"] .graph-loading-shell {
+html[data-theme="dark"] .feeds-shell {
   --bg-primary: #0A0D10;
   --bg-canvas: #0A0D10;
   --canvas-dot: #1B2330;
@@ -1046,57 +1011,287 @@ html[data-theme="dark"] .feeds-shell {
   --border-hover: #34404D;
 }
 
-html[data-theme="dark"] .landing-hero-shell {
-  background-color: #0A0D10;
+/* Home screen palette — deep black and white (light mode inverts), no chroma. Scoped to the
+   landing state, the loading screen and the canvas; feeds keep the app's blue accent. */
+.landing-shell,
+.canvas-shell {
+  /* the hero no longer paints the page, so the shell does (the backdrop sits between) */
+  background: var(--bg-primary);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* body resolves --font-sans at the root (Inter), so set the family here for inherited text too;
+     the cv/ss sets that body turns on are Inter's */
+  font-family: var(--font-sans);
+  font-feature-settings: normal;
+  --bg-primary: #fafafa;
+  --bg-secondary: #f4f4f4;
+  --bg-tertiary: #ececec;
+  --bg-canvas: #fafafa;
+  --text-primary: #0f0f0f;
+  --text-secondary: #4a4a4a;
+  --text-tertiary: #8a8a8a;
+  --border: #e4e4e4;
+  --border-hover: #cfcfcf;
+  --accent: #0f0f0f;
+  --accent-hover: #000000;
+  --accent-soft: rgba(15, 15, 15, 0.06);
+  --accent-glow: rgba(15, 15, 15, 0.1);
+  --on-accent: #fafafa;
+  --node-bg: #ffffff;
+  --node-border: #e4e4e4;
 }
 
-html[data-theme="dark"] .landing-shell .demo-final-section {
-  background-color: #0A0D10;
+html[data-theme="dark"] .landing-shell,
+html[data-theme="dark"] .canvas-shell {
+  --bg-primary: #0d0d0d;
+  --bg-secondary: #141414;
+  --bg-tertiary: #1c1c1c;
+  --bg-canvas: #0d0d0d;
+  --text-primary: #f2f2f2;
+  --text-secondary: #b4b4b4;
+  --text-tertiary: #767676;
+  --border: #2b2b2b;
+  --border-hover: #3d3d3d;
+  --accent: #f2f2f2;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(242, 242, 242, 0.08);
+  --accent-glow: rgba(242, 242, 242, 0.12);
+  --on-accent: #0d0d0d;
+  --node-bg: #111111;
+  --node-border: #2b2b2b;
 }
 
-html[data-theme="dark"] .landing-shell .trace-search-field {
-  background: #101419 !important;
-  border-color: #252D36 !important;
+/* Sticky-note fills: opaque and flat, so nothing shows through them. */
+:root {
+  --note-paper: #e9ecef;
+  --note-amber: #ffec99;
+  --note-blue: #c5e3ff;
+  --note-green: #c3f0ca;
+  --note-rose: #ffd0d0;
 }
 
-html[data-theme="dark"] .landing-shell .trace-search-field:focus-within {
-  border-color: #43505F !important;
-  box-shadow: none !important;
+html[data-theme="dark"] {
+  --note-paper: #2c2c2c;
+  --note-amber: #4f4420;
+  --note-blue: #213a55;
+  --note-green: #22402d;
+  --note-rose: #4f2a32;
 }
 
-html[data-theme="dark"] .landing-shell .trace-search-suggestion,
-html[data-theme="dark"] .landing-shell .trace-search-mode {
-  background: #11161C !important;
-  border-color: #252D36 !important;
+.canvas-shell {
+  --edge-color: #cfcfcf;
+  --edge-color-active: #0f0f0f;
+  --canvas-dot: #e2e2e2;
 }
 
-html[data-theme="dark"] .landing-shell .trace-search-suggestion:hover,
-html[data-theme="dark"] .landing-shell .trace-search-mode:hover {
-  background: #151B22 !important;
-  border-color: #34404D !important;
+html[data-theme="dark"] .canvas-shell {
+  --edge-color: #3a3a3a;
+  --edge-color-active: #f2f2f2;
+  --canvas-dot: #1f1f1f;
 }
 
-html[data-theme="dark"] .landing-page-lift-footer {
-  background: #356EC8 !important;
-  isolation: isolate;
-  overflow: hidden;
+/* Home layout, after muzzle: a quiet full-width bar (logo left, links right) and a hero that sits
+   near the top. Desktop only; the mobile dock and hero keep their own layout. */
+@media (min-width: 40.0625rem) {
+  /* just the headline and description; the feed starts right after them */
+  .landing-hero-shell {
+    justify-content: flex-start;
+    min-height: 0;
+    padding: clamp(8rem, 20vh, 13rem) 1.5rem 3rem;
+  }
+
+  .landing-hero-content {
+    transform: none;
+  }
+
 }
 
-html[data-theme="dark"] .landing-page-lift-footer::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.32;
-  mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='.9'/%3E%3C/svg%3E");
-  background-size: 7rem 7rem;
-}
+/* Home header, the same on every screen: logo left; the usage ring, a slash and Workspaces on the right. */
+.app-header-landing .desktop-only { display: contents !important; }
+  .app-header-landing {
+    min-height: 4rem !important;
+    padding: 0 !important;
+  }
 
-html[data-theme="dark"] .landing-page-lift-footer > div {
-  position: relative;
-  z-index: 1;
+  .app-header-landing .app-header-actions {
+    position: relative;
+    left: auto;
+    transform: none;
+    width: 100%;
+    max-width: 71.25rem;
+    height: 4rem;
+    margin: 0 auto;
+    padding: 0 2rem;
+    box-sizing: border-box;
+    gap: 0.5rem !important;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* left: logo tile + wordmark; the rest is pushed right */
+  .app-header-landing .app-header-home-brand {
+    order: 0;
+    margin-right: auto;
+    gap: 0.625rem !important;
+    padding: 0 !important;
+  }
+
+  .app-header-landing .app-header-home-brand > .app-header-sediment-icon {
+    color: var(--text-primary);
+  }
+
+  .app-header-landing .app-header-home-brand .app-header-sediment-label {
+    font-size: 1rem !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.01em;
+  }
+
+  /* right: the credits ring, then Workspaces */
+  /* SiteNav (home and Workspaces headers) */
+  .site-nav { display: flex; align-items: center; gap: 2px; }
+  .site-nav .app-header-credit { order: 1; margin-left: 0; }
+  .site-nav .app-header-workspaces { order: 2; }
+
+  .site-nav :is(.app-header-workspaces, .account-button) {
+    display: flex !important; align-items: center; height: 2rem !important; padding: 0 0.75rem !important; box-sizing: border-box;
+    border: 0.0625rem solid transparent; border-radius: 0.4375rem;
+    font-family: var(--font-sans), sans-serif !important; font-weight: 500 !important; line-height: 1; letter-spacing: -0.01em;
+    text-decoration: none; cursor: pointer;
+    background: transparent !important;
+    color: var(--text-tertiary) !important;
+    font-size: 0.8125rem !important;
+    transition: color 0.15s;
+  }
+
+  .site-nav .app-header-workspaces[aria-current="page"],
+  .site-nav :is(.app-header-workspaces, .account-button):hover,
+  .site-nav .google-signin:hover > .account-button {
+    background: transparent !important;
+    color: var(--text-primary) !important;
+  }
+
+  /* signed out, the Sign in button comes last, after a slash */
+  .site-nav :is(.google-signin, .account-button) { order: 3; }
+  /* Sign in shares Workspaces' look (above) and box */
+  .site-nav .account-button,
+  .site-nav .account-button:is(:hover, :focus-visible) { border-color: transparent !important; }
+  .site-nav .app-header-workspaces:has(~ :is(.google-signin, .account-button)) {
+    padding-right: 0 !important;
+    /* slash 0.5rem from the Sign in text (its 0.75rem padding + 2px gap) */
+    margin-right: -0.375rem;
+  }
+  .site-nav .app-header-workspaces:has(~ :is(.google-signin, .account-button))::after {
+    content: "/" / "";
+    margin-left: 0.5rem;
+    color: color-mix(in srgb, var(--text-tertiary) 55%, transparent);
+    user-select: none;
+  }
+
+  /* Signed in: the avatar sits inside a larger ring. Opening the meter rolls the avatar left (one turn while
+     the bars unfold to its right) and the ring fades; the avatar then links to the account page. */
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar .app-header-credit-avatar {
+    position: absolute; left: 0.5rem; top: 50%; z-index: 1;
+    width: 1.5rem; height: 1.5rem; margin-top: -0.75rem;
+    display: grid; place-items: center;
+    transition: transform 560ms cubic-bezier(.3,.7,.2,1);
+  }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar.app-header-credit-expanded .app-header-credit-avatar {
+    z-index: 2; transform: rotate(-360deg);
+  }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar:not(.app-header-credit-expanded) .app-header-credit-avatar { pointer-events: none; }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar .app-header-credit-visual {
+    margin-left: 1.5rem;
+    transition: width 560ms cubic-bezier(.3,.7,.2,1), margin-left 560ms cubic-bezier(.3,.7,.2,1);
+  }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar.app-header-credit-expanded .app-header-credit-visual {
+    margin-left: 1.875rem;
+  }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar:not(.app-header-credit-expanded) .app-header-credit-visual {
+    width: 0;
+  }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar:not(.app-header-credit-expanded) .app-header-credit-ring {
+    left: -1.5rem; top: 50%; margin-top: -0.75rem; width: 1.5rem; height: 1.5rem;
+  }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar .app-header-credit-ring::after { inset: 0.125rem; }
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-with-avatar.app-header-credit-with-avatar.app-header-credit-expanded .app-header-credit-ring { left: -1.5rem; top: 50%; margin-top: -0.75rem; }
+
+  /* credits: the ring by default (the compact form); clicking it swaps in the bars and count. A
+     slash after it separates the meter from Workspaces. */
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit {
+    display: flex;
+    align-items: center;
+    /* slash 0.5rem from the ring and 0.5rem from the Workspaces text (its 0.75rem padding + 2px gap) */
+    margin-right: -0.375rem;
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit::after {
+    content: "/";
+    content: "/" / "";
+    margin-left: 0.5rem;
+    color: color-mix(in srgb, var(--text-tertiary) 55%, transparent);
+    font-size: 0.8125rem;
+    user-select: none;
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-indicator {
+    position: relative;
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-toggle {
+    position: absolute;
+    /* above the ring and bars, which are positioned too, so a click anywhere on the meter lands here */
+    z-index: 1;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.4375rem;
+    background: none;
+    cursor: pointer;
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit:not(.app-header-credit-expanded) .app-header-credit-indicator {
+    gap: 0;
+    padding-inline: 0.5rem;
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit:not(.app-header-credit-expanded) .app-header-credit-visual {
+    width: 1.125rem;
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit:not(.app-header-credit-expanded) .app-header-credit-bars {
+    opacity: 0;
+    transform: scaleX(0.35);
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit:not(.app-header-credit-expanded) .app-header-credit-ring {
+    width: 1.125rem;
+    height: 1.125rem;
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    background: conic-gradient(var(--text-tertiary) var(--credit-progress), var(--border) 0);
+  }
+
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit:not(.app-header-credit-expanded):hover .app-header-credit-ring {
+    background: conic-gradient(var(--text-primary) var(--credit-progress), var(--border) 0);
+  }
+
+  /* the count stays readable by assistive tech while collapsed */
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit:not(.app-header-credit-expanded) .app-header-credit-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+@media (max-width: 40rem) {
+  .app-header-landing .app-header-actions { padding: 0 1.25rem; }
 }
 
 html[data-theme="dark"] .changelog-page {
@@ -1111,7 +1306,7 @@ html[data-theme="dark"] .changelog-page {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 45rem;
+  max-width: 50rem;
   transform: translateY(1.5rem);
   display: flex;
   flex-direction: column;
@@ -1120,298 +1315,202 @@ html[data-theme="dark"] .changelog-page {
   gap: 1.5rem;
 }
 
-.landing-hero-grid {
+/* Home backdrop — a faint ASCII ridge behind the hero. A brighter copy of the same glyphs is
+   revealed in a soft circle around the pointer. */
+.landing-ascii {
+  --mx: 50%;
+  --my: 30%;
+  --glow: 0;
   position: absolute;
   inset: 0;
-  z-index: -2;
-  opacity: 0.28;
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--border) 72%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--border) 58%, transparent) 1px, transparent 1px);
-  background-size: 4rem 4rem;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, black 12%, black 60%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, black 12%, black 60%, transparent);
-}
-
-/* Sediment strata — horizontal layers that accumulate toward the base,
-   aligned to the grid and taking over as the grid fades out at the bottom. */
-.landing-hero-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+  z-index: 0;
+  overflow: hidden;
   pointer-events: none;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--border) 82%, transparent) 0,
-    color-mix(in srgb, var(--border) 82%, transparent) 0.0625rem,
-    transparent 0.0625rem,
-    transparent 4rem
-  );
-  -webkit-mask-image: linear-gradient(to bottom, transparent 46%, rgba(0, 0, 0, 0.4) 72%, rgba(0, 0, 0, 0.9) 100%);
-  mask-image: linear-gradient(to bottom, transparent 46%, rgba(0, 0, 0, 0.4) 72%, rgba(0, 0, 0, 0.9) 100%);
+  user-select: none;
 }
 
-/* Lineage graph — ghosted nodes and citation edges converging inward from
-   both sides, a live preview of what Sediment builds. Hidden behind the
-   centred content via a radial mask, revealed in the empty margins. */
-.landing-hero-graph {
+.landing-ascii-art {
+  --ascii-scale: 0.7;
+  position: absolute;
+  bottom: -6vh;
+  right: 0;
+  /* size to the text, not the box: a shrink-to-fit width would cap at the container and clip the
+     art from the right, which shows its blank left edge on narrow screens */
+  width: max-content;
+  margin: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  /* 180 columns of 0.6em glyphs span the width, 71 rows span the height; at scale 1 the ridge
+     covers the box, so scale down to leave room, anchored to the bottom right */
+  font-size: max(calc(0.926vw * var(--ascii-scale)), calc(1.408vh * var(--ascii-scale)));
+  line-height: 1;
+  /* widen the columns (never the height) so the 180 columns reach at least the full width */
+  letter-spacing: max(0px, calc(100vw / 180 - 0.6em));
+  white-space: pre;
+  color: var(--text-primary);
+  opacity: 0.13;
+  /* fade the edges so the ridge dissolves into the page */
+  -webkit-mask-image: radial-gradient(90% 85% at 60% 85%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(90% 85% at 60% 85%, #000 45%, transparent 100%);
+}
+
+.landing-ascii-lit {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-  -webkit-mask-image: radial-gradient(68% 116% at 50% 44%, transparent 33%, rgba(0, 0, 0, 0.55) 60%, black 86%);
-  mask-image: radial-gradient(68% 116% at 50% 44%, transparent 33%, rgba(0, 0, 0, 0.55) 60%, black 86%);
+  opacity: calc(var(--glow) * 0.9);
+  transition: opacity 0.6s;
+  -webkit-mask-image: radial-gradient(200px circle at var(--mx) var(--my), #000, transparent);
+  mask-image: radial-gradient(200px circle at var(--mx) var(--my), #000, transparent);
 }
 
-.landing-hero-graph-edge {
-  fill: none;
-  stroke: var(--edge-color);
-  stroke-width: 1.1;
-  vector-effect: non-scaling-stroke;
+.landing-ascii-lit .landing-ascii-art {
+  opacity: 0.32;
 }
 
-.landing-hero-graph-edge.is-accent {
-  stroke: color-mix(in srgb, var(--accent) 55%, var(--edge-color));
-}
-
-.landing-hero-graph-glyph {
-  fill: none;
-  stroke: var(--border-hover);
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.landing-hero-graph-glyph.is-accent {
-  stroke: color-mix(in srgb, var(--accent) 60%, var(--border-hover));
-}
-
-.landing-hero-graph-glyph-dot {
-  fill: var(--border-hover);
-}
-
-.landing-hero-graph-glyph-dot.is-accent {
-  fill: var(--accent);
-}
-
-.landing-hero-graph-node {
-  fill: var(--border-hover);
-}
-
-.landing-hero-graph-node.is-accent {
-  fill: var(--accent);
-}
-
-.landing-hero-graph-card {
-  fill: var(--node-bg);
-  stroke: var(--border-hover);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.landing-hero-graph-card.is-accent {
-  stroke: var(--accent);
-}
-
-.landing-hero-graph-year {
-  fill: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 15px;
-  letter-spacing: 0.06em;
-}
-
-/* Marginalia — faint field-note remarks and mini note cards */
-.landing-hero-graph-remark {
-  fill: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-}
-
-.landing-hero-graph-remark.is-accent {
-  fill: color-mix(in srgb, var(--accent) 68%, var(--text-tertiary));
-}
-
-.landing-hero-graph-note {
-  fill: var(--node-bg);
-  stroke: var(--border-hover);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.landing-hero-graph-note-bar {
-  fill: var(--accent);
-}
-
-.landing-hero-graph-note-bar.is-amber {
-  fill: var(--cat-amber);
-}
-
-.landing-hero-graph-note-bar.is-green {
-  fill: var(--cat-green);
-}
-
-.landing-hero-graph-note-bar.is-rose {
-  fill: var(--cat-rose);
-}
-
-.landing-hero-graph-eq {
-  fill: color-mix(in srgb, var(--text-secondary) 42%, var(--text-tertiary));
-  font-family: var(--font-serif), serif;
-  font-style: italic;
-  font-size: 26px;
-  letter-spacing: 0.01em;
-}
-
-.landing-hero-graph-eq.is-accent {
-  fill: color-mix(in srgb, var(--accent) 60%, var(--text-tertiary));
-}
-
-.landing-hero-graph-note-line {
-  fill: var(--border-hover);
-}
-
-.landing-hero-graph-note-tag {
-  fill: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 9px;
-  letter-spacing: 0.14em;
-}
-
-@media (max-width: 60rem) {
-  .landing-hero-graph {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .landing-ascii-lit {
+    transition: none;
   }
 }
 
 .landing-hero-copy {
-  max-width: 43rem;
+  max-width: 50rem;
   text-align: center;
-}
-
-.landing-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-  padding: 0.3125rem 0.625rem;
-  border: 0.0625rem solid var(--border);
-  border-radius: 0.125rem;
-  color: var(--text-secondary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.landing-eyebrow span {
-  display: none;
 }
 
 .landing-hero-title {
   margin: 0;
   color: var(--text-primary);
   font-family: var(--font-sans), sans-serif;
-  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  font-size: clamp(1.75rem, 4.8vw, 2.75rem);
   font-weight: 600;
   letter-spacing: -0.035em;
-  line-height: 1.04;
+  line-height: 1.12;
+  text-wrap: balance;
 }
 
-.landing-hero-title em {
-  color: var(--accent);
-  font-style: normal;
+/* One line once there is room, centered even when wider than its column, as muzzle's headline;
+   narrower screens wrap into balanced lines. */
+@media (min-width: 43.75rem) {
+  .landing-hero-title {
+    position: relative;
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+
+/* keeps the last word, the tree and the period together when the headline wraps */
+.landing-title-tail {
+  white-space: nowrap;
+}
+
+/* The hemispheres draw in, then the folds light up one after another shortly after load, like
+   muzzle's switch flipping on. The resting style is the lit state, so with reduced motion (or no
+   animation) it simply shows lit. */
+.landing-brain {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.81em;
+  margin: 0 0.04em;
+  vertical-align: -0.1em;
+  overflow: visible;
+  color: var(--text-primary);
+  filter: drop-shadow(0 0 0.2em color-mix(in srgb, var(--text-primary) 40%, transparent));
+  animation: landing-brain-glow 0.8s ease 1.2s both;
+}
+
+.landing-brain-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  animation: landing-brain-line 0.5s ease var(--delay, 1s) both;
+}
+
+@keyframes landing-brain-line {
+  from {
+    stroke-dashoffset: 1;
+    stroke: var(--text-tertiary);
+  }
+}
+
+@keyframes landing-brain-glow {
+  from {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-brain,
+  .landing-brain-line {
+    animation: none;
+  }
 }
 
 .landing-hero-description {
-  max-width: 30rem;
-  margin: 1.375rem auto 0;
+  max-width: 50rem;
+  margin: 1rem auto 0;
   color: var(--text-secondary);
-  font-size: 1rem;
-  line-height: 1.55;
-  letter-spacing: -0.01em;
+  font-size: clamp(14.5px, 1.3vw, 16.5px);
+  line-height: 1.65;
+  text-wrap: balance;
 }
 
-.landing-search-zone {
+/* product names carry their mark inline and read brighter than the copy around them */
+.landing-brand {
+  color: var(--text-primary);
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+a.landing-brand:hover {
+  color: var(--text-secondary);
+}
+
+.landing-brand-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.92em;
+  height: 0.92em;
+  margin-right: 0.3em;
+  vertical-align: -0.14em;
+}
+
+.landing-brand-mask {
+  background: currentColor;
+  -webkit-mask: var(--icon) no-repeat center / contain;
+  mask: var(--icon) no-repeat center / contain;
+}
+
+/* The feed under the hero: the Feeds view, sitting in the home palette. */
+/* The search bar, above the demo. */
+.landing-start {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  max-width: 71.25rem;
+  margin: 0 auto 3.5rem;
+  padding: 0 2rem;
+  box-sizing: border-box;
+}
+.landing-start:empty { display: none; }
+
+/* The scripted agent demo between the hero and the feed. */
+.landing-demo {
+  width: 100%;
+  max-width: 77rem;
+  margin: 0 auto 5rem;
+  padding: 0 2rem;
+  box-sizing: border-box;
 }
 
-.landing-search-label {
-  width: min(100%, 39rem);
-  margin: 0 0 0.5rem;
-  color: var(--text-secondary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.trace-search-field {
-  min-height: 3.25rem;
-}
-
-.trace-search-field:focus-within {
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 0.1875rem var(--accent-soft) !important;
-}
-
-.trace-search-field input::placeholder {
-  color: var(--text-tertiary);
-  opacity: 1;
-}
-
-.trace-search-examples {
-  width: min(100%, 34rem);
-}
-
-.trace-search-suggestion,
-.trace-search-mode {
-  min-height: 2.5rem;
-}
-
-.landing-hero-ledger {
-  position: absolute;
-  right: clamp(1.5rem, 6vw, 6rem);
-  bottom: 2.25rem;
-  z-index: 1;
-  display: grid;
-  gap: 0.75rem;
-  width: 14.5rem;
-  margin: 0;
-  padding: 0;
-}
-
-.landing-hero-ledger div {
-  display: grid;
-  grid-template-columns: 1.75rem 1fr;
-  gap: 0.625rem;
-  align-items: baseline;
-  padding-top: 0.625rem;
-  border-top: 1px solid var(--border);
-}
-
-.landing-hero-ledger dt {
-  color: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-}
-
-.landing-hero-ledger dd {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.35;
+.landing-feed {
+  width: 100%;
+  max-width: 77rem; /* matches .landing-demo */
+  margin: 0 auto;
+  padding: 0 2rem 1.5rem;
+  box-sizing: border-box;
 }
 
 .landing-hero-footer {
@@ -1426,228 +1525,8 @@ html[data-theme="dark"] .changelog-page {
   align-items: flex-start;
 }
 
-.landing-open-source {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  text-decoration: none;
-  transition: color 180ms ease;
-}
-
-.landing-scroll-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.875rem;
-  pointer-events: none;
-  transition: opacity 200ms ease, transform 200ms ease;
-}
-
-.landing-scroll-hint.is-hidden {
-  opacity: 0;
-  transform: translateX(-50%) translateY(0.625rem);
-}
-
-.landing-scroll-label {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.landing-scroll-lines {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.landing-scroll-lines > span {
-  display: block;
-  height: 0.0625rem;
-  border-radius: 999px;
-  background: var(--border-hover);
-  opacity: 0.42;
-}
-
-.landing-demo-stack {
-  position: relative;
-}
-
-.demo-scene {
-  min-height: 200vh;
-  padding: 0 2rem;
-  /* Skip layout/paint for these tall scrollytelling scenes while offscreen.
-     The intrinsic-size hint keeps the scrollbar stable. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 200vh;
-}
-
-.demo-scene.is-alt .demo-scene-stage {
-  grid-template-columns: 7fr 5fr;
-}
-
-.demo-scene.is-alt .demo-scene-copy {
-  order: 2;
-}
-
-.demo-scene.is-alt .demo-scene-visual {
-  order: 1;
-}
-
-.demo-scene-stage {
-  position: sticky;
-  top: 0;
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: 5fr 7fr;
-  gap: 3rem;
-  align-items: center;
-  max-width: 82.5rem;
-  margin: 0 auto;
-  padding: 3.75rem 0;
-}
-
-.demo-scene-copy {
-  max-width: 28.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.demo-scene-step {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  color: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.demo-scene-step span:first-child {
-  color: var(--accent);
-}
-
-.demo-scene-step div {
-  width: 3.75rem;
-  height: 0.0625rem;
-  background: var(--border);
-}
-
-.demo-scene-copy h2 {
-  font-family: var(--font-sans), sans-serif;
-  font-weight: 600;
-  font-size: clamp(1.75rem, 3.5vw, 2.75rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.demo-scene-copy h2 em,
-.demo-final-inner h2 em {
-  font-style: italic;
-  color: var(--text-secondary);
-}
-
-.demo-scene-copy p,
-.demo-final-inner p {
-  color: var(--text-secondary);
-  font-size: 1.0625rem;
-  line-height: 1.6;
-}
-
-.demo-scene-meta {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
-  color: var(--text-tertiary);
-}
-
-.demo-scene-visual,
-.demo-final-graph {
-  position: relative;
-  overflow: hidden;
-  border: 0.0625rem solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg-secondary);
-  box-shadow: var(--node-shadow);
-}
-
-.demo-scene-visual {
-  height: min(38.75rem, 78vh);
-}
-
-.demo-scene-visual.is-grid::before,
-.demo-final-graph::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle at 0.0625rem 0.0625rem, color-mix(in srgb, var(--text-primary) 14%, transparent) 0.0625rem, transparent 0);
-  background-size: 1.5rem 1.5rem;
-  pointer-events: none;
-}
-
-.demo-scene-visual.has-overflow {
-  overflow: hidden;
-}
-
-.demo-search-shell {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 18%;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.875rem 1rem;
-  background: color-mix(in srgb, var(--bg-primary) 72%, transparent);
-  border: 0.0625rem solid var(--border-hover);
-  border-radius: 0.375rem;
-}
-
-.demo-search-icon {
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-}
-
-.demo-search-text {
-  flex: 1;
-  min-height: 1rem;
-  display: flex;
-  align-items: center;
-  color: var(--text-primary);
-  font-size: 0.9375rem;
-}
-
-.demo-search-text .is-placeholder {
-  color: var(--text-tertiary);
-}
-
-@keyframes demo-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
 /* Compositor-driven replacements for framer's repeat:Infinity loops — these pause
    when offscreen and allocate no JS rAF. */
-@keyframes sediment-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes sediment-typing-pulse {
   0%,
   100% {
@@ -1677,10 +1556,6 @@ html[data-theme="dark"] .changelog-page {
   }
 }
 
-.sediment-spinner {
-  animation: sediment-spin 1s linear infinite;
-}
-
 .sediment-typing-dot {
   animation: sediment-typing-pulse 1.2s ease-in-out infinite;
 }
@@ -1695,494 +1570,11 @@ html[data-theme="dark"] .changelog-page {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sediment-spinner,
+  
   .sediment-typing-dot,
   .sediment-logo-pulse-path,
   .sediment-concept-marquee {
     animation: none;
-  }
-}
-
-.demo-search-caret,
-.demo-chat-input-caret {
-  width: 0.0625rem;
-  height: 0.875rem;
-  margin-left: 0.125rem;
-  background: var(--accent);
-  animation: demo-blink 1s steps(1) infinite;
-}
-
-.demo-search-submit {
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 0.5rem;
-  border: 0.0625rem solid var(--border-hover);
-  display: grid;
-  place-items: center;
-  color: var(--text-tertiary);
-  background: var(--bg-secondary);
-}
-
-.demo-search-submit.is-ready {
-  color: var(--bg-primary);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.demo-scene-status,
-.demo-scene-note {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.65625rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.demo-scene-status {
-  position: absolute;
-  top: 38%;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.demo-scene-status span {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: demo-blink 0.7s infinite;
-}
-
-.demo-scene-seed {
-  position: absolute;
-  left: 50%;
-  top: 55%;
-}
-
-.demo-scene-seed .demo-paper-card {
-  position: relative;
-  left: auto;
-  top: auto;
-}
-
-.demo-scene-note {
-  margin-top: 1rem;
-  text-align: center;
-}
-
-.demo-graph {
-  position: absolute;
-  inset: 0;
-}
-
-.demo-graph-edges {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.demo-graph-edge {
-  fill: none;
-  stroke: color-mix(in srgb, var(--text-secondary) 40%, transparent);
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
-  transition: stroke 0.25s ease;
-}
-
-.demo-graph-edge.is-highlighted {
-  stroke: var(--accent);
-  filter: drop-shadow(0 0 0.375rem var(--accent-glow));
-}
-
-.demo-paper-card {
-  position: absolute;
-  background: var(--node-bg);
-  border: 0.0625rem solid var(--node-border);
-  border-radius: 0.375rem;
-  padding: 0.6875rem 0.8125rem 0.75rem;
-  box-shadow: var(--node-shadow);
-  transition: opacity 0.25s ease, transform 0.25s ease, filter 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-}
-
-.demo-paper-card.is-active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 0.0625rem var(--accent), 0 0 1.875rem -0.25rem var(--accent-glow), var(--node-shadow);
-}
-
-.demo-paper-card.is-seed::after {
-  content: "SEED";
-  position: absolute;
-  top: -0.5rem;
-  right: 0.625rem;
-  background: var(--accent);
-  color: var(--bg-primary);
-  border-radius: 0.25rem;
-  padding: 0.1875rem 0.375rem;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.5625rem;
-  letter-spacing: 0.1em;
-}
-
-.demo-paper-card.is-dim {
-  filter: saturate(0.6) brightness(0.9);
-}
-
-.demo-paper-year,
-.demo-detail-year {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 0.375rem;
-  border-radius: 0.125rem;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.625rem;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.5rem;
-}
-
-.demo-paper-title {
-  font-size: 0.78125rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.35;
-  margin-bottom: 0.375rem;
-}
-
-.demo-paper-summary {
-  font-size: 0.6875rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.demo-year-axis,
-.demo-final-years {
-  position: absolute;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  color: var(--text-tertiary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.625rem;
-  letter-spacing: 0.1em;
-}
-
-.demo-year-axis {
-  bottom: 0.875rem;
-  padding: 0 6%;
-  justify-content: space-between;
-}
-
-.demo-year-axis div {
-  height: 0.0625rem;
-  flex: 1;
-  margin: 0 0.75rem;
-  background: var(--border);
-}
-
-.demo-cursor {
-  position: absolute;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-}
-
-.demo-detail-panel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 56%;
-  padding: 1.75rem 1.5rem;
-  background: var(--bg-secondary);
-  border-left: 0.0625rem solid var(--border);
-  transform: translateX(100%);
-  transition: transform 0.5s cubic-bezier(.22, .61, .36, 1);
-}
-
-.demo-detail-panel.is-open {
-  transform: translateX(0);
-}
-
-.demo-detail-panel h4 {
-  font-family: var(--font-sans), sans-serif;
-  font-size: 1.125rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  color: var(--text-primary);
-  margin-bottom: 0.375rem;
-}
-
-.demo-detail-authors {
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
-  margin-bottom: 1.125rem;
-}
-
-.demo-detail-stats {
-  display: flex;
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-  margin-bottom: 1rem;
-  border-bottom: 0.0625rem solid var(--border);
-}
-
-.demo-detail-stats div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1875rem;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  color: var(--text-secondary);
-}
-
-.demo-detail-stats strong {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.demo-detail-panel p {
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
-.demo-chat {
-  position: absolute;
-  inset: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.demo-chat-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 0.0625rem solid var(--border);
-  color: var(--text-secondary);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-}
-
-.demo-chat-header span:first-child {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0.5rem var(--accent-glow);
-}
-
-.demo-chat-header em {
-  margin-left: auto;
-  font-style: normal;
-  color: var(--text-tertiary);
-}
-
-.demo-chat-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-}
-
-.demo-chat-bubble {
-  max-width: 78%;
-  padding: 0.625rem 0.8125rem;
-  border-radius: 0.625rem;
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  opacity: 0;
-  transform: translateY(0.5rem);
-  transition: opacity 0.4s ease, transform 0.4s ease;
-}
-
-.demo-chat-bubble.is-shown {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.demo-chat-bubble.is-user {
-  align-self: flex-end;
-  background: var(--accent-soft);
-  border: 0.0625rem solid color-mix(in srgb, var(--accent) 30%, transparent);
-  color: var(--text-primary);
-}
-
-.demo-chat-bubble.is-ai {
-  align-self: flex-start;
-  background: var(--bg-secondary);
-  border: 0.0625rem solid var(--border);
-  color: var(--text-secondary);
-}
-
-.demo-chat-cite {
-  display: inline-flex;
-  margin-left: 0.375rem;
-  margin-top: 0.375rem;
-  padding: 0.1875rem 0.375rem;
-  border-radius: 0.25rem;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.625rem;
-  letter-spacing: 0.04em;
-}
-
-.demo-chat-input {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border: 0.0625rem solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--bg-secondary);
-  color: var(--text-tertiary);
-  font-size: 0.75rem;
-}
-
-.demo-final-section {
-  padding: 10rem 2rem 8rem;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 60rem;
-}
-
-.demo-final-inner {
-  max-width: 61.25rem;
-  margin: 0 auto;
-  text-align: center;
-}
-
-.demo-final-eyebrow {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.demo-final-inner h2 {
-  margin: 0.75rem 0 1rem;
-  font-family: var(--font-sans), sans-serif;
-  font-size: clamp(1.75rem, 3.5vw, 2.75rem);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.demo-final-inner p {
-  max-width: 33.75rem;
-  margin: 0 auto 2.25rem;
-}
-
-.demo-final-graph {
-  height: 28.75rem;
-  margin-bottom: 1.75rem;
-}
-
-.demo-final-years {
-  bottom: 1rem;
-  justify-content: space-between;
-  padding: 0 4%;
-}
-
-.demo-final-actions {
-  display: flex;
-  justify-content: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.demo-final-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 11.5rem;
-  padding: 0.875rem 1.375rem;
-  border-radius: 0.25rem;
-  border: 0.0625rem solid var(--border-hover);
-  background: transparent;
-  color: var(--text-primary);
-  font: 500 0.875rem/1 var(--font-sans), sans-serif;
-  text-decoration: none;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
-}
-
-.demo-final-button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.demo-final-button.is-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg-primary);
-}
-
-.demo-final-button.is-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--bg-primary);
-}
-
-@media (max-width: 64rem) {
-  .trace-search-mode-control {
-    flex: 1 0 100%;
-    width: min(100%, 20rem);
-  }
-
-  .trace-search-mode {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .trace-search-mode-menu {
-    position: static !important;
-    width: 100% !important;
-    margin-top: 0.45rem;
-  }
-
-  .landing-hero-ledger {
-    display: none !important;
-  }
-
-  .demo-scene,
-  .demo-final-section {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
-
-  .demo-scene-stage,
-  .demo-scene.is-alt .demo-scene-stage {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-    padding: 2rem 0;
-  }
-
-  .demo-scene.is-alt .demo-scene-copy,
-  .demo-scene.is-alt .demo-scene-visual {
-    order: initial;
-  }
-
-  .demo-scene-visual {
-    height: min(34rem, 58vh);
-  }
-
-  .demo-detail-panel {
-    width: 100%;
   }
 }
 
@@ -2334,19 +1726,16 @@ html[data-theme="dark"] .changelog-page {
     color: var(--accent) !important;
   }
 
-  /* Keep the first action visible without crowding the scroll cue. */
+  /* Headline first, then the feed straight after it. */
   .landing-hero-shell {
-    min-height: 100%;
+    justify-content: flex-start;
+    min-height: 0;
     gap: 1.5rem;
-    padding: 3.25rem 1rem 5.5rem;
+    padding: 6rem 1rem 2rem;
   }
 
   .landing-hero-content {
     gap: 1.5rem;
-  }
-
-  .landing-hero-grid {
-    background-size: 2.5rem 2.5rem;
   }
 
   .landing-hero-title {
@@ -2357,104 +1746,173 @@ html[data-theme="dark"] .changelog-page {
     max-width: 26rem;
     margin-top: 1.125rem;
   }
-
-  .landing-search-label {
-    font-size: 0.6875rem;
-  }
-
-  .landing-hero-ledger {
-    display: none !important;
-  }
-
-  .landing-scroll-hint {
-    bottom: 2rem;
-  }
-
-  .demo-scene {
-    min-height: auto;
-    padding: 0 1rem 2rem;
-  }
-
-  .demo-scene-stage {
-    position: relative;
-    min-height: auto;
-  }
-
-  .demo-scene-visual,
-  .demo-final-graph {
-    height: 26rem;
-  }
-
-  .demo-graph .demo-paper-card {
-    transform: scale(0.86);
-    transform-origin: top left;
-  }
-
-  .demo-detail-panel {
-    padding: 1rem;
-  }
-
-  .demo-chat {
-    inset: 1rem;
-  }
-
-  .demo-final-section {
-    padding: 4rem 1rem 5rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .landing-scroll-root {
     scroll-behavior: auto;
   }
+}
 
-  .landing-scroll-hint {
-    transition: none;
+/* The canvas title and its description icon, centred together in the top bar. */
+.app-header-graph-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0.125rem; max-width: min(40vw, 30rem); }
+.app-header-graph-center .app-header-graph-query,
+.app-header-graph-center .app-header-graph-title-form { position: static; transform: none; min-width: 0; }
+.app-header-graph-center .app-header-graph-title-form { width: min(32vw, 26rem); }
+
+/* Canvas description: a small icon beside the title that opens an editable note. */
+.graph-description { position: relative; display: flex; align-items: center; flex: none; }
+.graph-description-trigger { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 0.375rem; background: transparent; color: var(--text-tertiary); cursor: pointer; transition: background 150ms ease, color 150ms ease; }
+.graph-description-trigger[data-filled] { color: var(--text-secondary); }
+.graph-description-trigger:hover, .graph-description-trigger[aria-expanded="true"] { background: var(--bg-tertiary); color: var(--text-primary); }
+.graph-description-popover { position: absolute; top: calc(100% + 0.625rem); left: 50%; transform: translateX(-50%); width: min(20rem, calc(100vw - 2rem)); padding: 0.375rem; border-radius: 0.75rem; background: var(--bg-secondary); box-shadow: 0 0 0 0.0625rem var(--border), 0 0.75rem 2rem rgba(0,0,0,0.28); z-index: 120; text-align: left; }
+.graph-description-popover textarea { display: block; width: 100%; box-sizing: border-box; resize: none; min-height: 5rem; max-height: 14rem; field-sizing: content; padding: 0.5rem 0.625rem; border: 0; outline: none; border-radius: 0.5rem; background: transparent; color: var(--text-primary); font: inherit; font-size: 0.8125rem; line-height: 1.55; }
+.graph-description-popover textarea::placeholder { color: var(--text-tertiary); }
+.graph-description-hint { display: flex; align-items: center; justify-content: space-between; padding: 0.375rem 0.625rem 0.125rem; font-size: 0.6875rem; color: var(--text-tertiary); }
+.graph-description-count { font-family: var(--font-mono), monospace; letter-spacing: 0.02em; }
+.graph-description-keys { display: inline-flex; align-items: center; gap: 0.25rem; }
+.graph-description-keys kbd { display: inline-grid; place-items: center; min-width: 1.125rem; height: 1.125rem; padding: 0 0.25rem; border-radius: 0.25rem; background: var(--bg-tertiary); color: var(--text-secondary); font-family: inherit; font-size: 0.625rem; line-height: 1; }
+.graph-description-text { margin: 0; padding: 0.5rem 0.625rem; font-size: 0.8125rem; line-height: 1.55; color: var(--text-secondary); white-space: pre-wrap; }
+
+/* Agent panel: the list behind the "what can the agent do" button. */
+.agent-capability { display: flex; flex-direction: column; gap: 0.125rem; width: 100%; padding: 0.5rem 0.625rem; border: 0; border-radius: 0.5rem; background: transparent; text-align: left; cursor: pointer; font: inherit; }
+.agent-capability:hover:not(:disabled) { background: var(--bg-tertiary); }
+.agent-capability:disabled { opacity: 0.5; cursor: default; }
+.agent-capability-label { font-size: 0.8125rem; font-weight: 550; color: var(--text-primary); }
+.agent-capability-hint { font-size: 0.75rem; line-height: 1.4; color: var(--text-tertiary); }
+
+/* Scrolls without showing a scrollbar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Landing page footer: a quiet credit. */
+.landing-footer { padding: 0 1.5rem 2.5rem; text-align: center; font-size: 0.75rem; color: var(--text-tertiary); }
+.landing-footer a { color: var(--text-secondary); text-decoration: none; }
+.landing-footer a:hover { color: var(--text-primary); text-decoration: underline; }
+
+/* Small borderless buttons in the file-note dialogs, matching the Add paper dialog. */
+.sn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; text-decoration: none; cursor: pointer; }
+.sn-ghost:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.sn-ghost:disabled { opacity: .5; cursor: default; }
+.sn-ghost-text { padding: 0 10px; }
+.sn-ghost:focus:not(:focus-visible) { outline: none; }
+
+/* Home on phones: smaller type and tighter gutters. The demo is hidden there. */
+@media (max-width: 40rem) {
+  .landing-hero-title { font-size: 1.625rem; line-height: 1.15; }
+  .landing-hero-description { font-size: 0.875rem; line-height: 1.6; }
+  .landing-start, .landing-feed { padding-left: 1rem; padding-right: 1rem; }
+  .landing-start { margin-bottom: 2rem; }
+}
+
+/* Canvas header on phones: the desktop bar, trimmed to fit. Sidebar toggle and logo on the left, the title and
+   description in the middle, the menu (credits, rename, export) on the right. Replaces the old floating pill. */
+@media (max-width: 40rem) {
+  .app-header.app-header-graph {
+    position: relative !important;
+    top: auto; right: auto; left: auto;
+    width: 100% !important;
+    min-height: 3rem !important;
+    padding: 0 0.5rem !important;
+    border: none !important;
+    border-radius: 0;
+    background: var(--bg-primary) !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
   }
-
-  .landing-scroll-lines > span {
-    animation: none;
-    opacity: 0.6;
+  /* Extra specificity so the button styling below can't bring these back. */
+  .app-header.app-header-graph .app-header-brand,
+  .app-header.app-header-graph .app-header-query,
+  .app-header.app-header-graph .app-header-credit,
+  .app-header.app-header-graph .app-header-export,
+  .app-header.app-header-graph .app-header-graph-compact-toggle,
+  .app-header.app-header-graph .app-header-sediment-label { display: none !important; }
+  .app-header-graph .desktop-only,
+  .app-header-graph .app-header-actions > div:not(.desktop-only) { display: contents !important; }
+  .app-header-graph .app-header-actions { flex: 1 1 auto; min-width: 0; gap: 0.125rem !important; }
+  .app-header-graph .app-header-graph-icon-action { order: -2; }
+  .app-header-graph .app-header-labeled-action { order: -1; display: flex !important; align-items: center; justify-content: center; width: 2rem !important; height: 2rem; padding: 0 !important; border: none; background: transparent; color: var(--text-secondary); }
+  .app-header-graph button.show-mobile { order: 1; }
+  .app-header-graph .app-header-sediment-icon { color: var(--text-primary); }
+  /* The title takes the room between the left icons and the menu, so it never runs under them. */
+  .app-header-graph .app-header-graph-center {
+    position: static; transform: none; order: 0; flex: 1 1 auto; min-width: 0; max-width: none;
+    justify-content: center;
   }
-
-  .demo-search-caret,
-  .demo-chat-input-caret {
-    animation: none;
-    opacity: 1;
-  }
-
-  .demo-scene-status span {
-    animation: none;
-    opacity: 1;
-  }
-
-  .demo-chat-bubble {
-    transition: none;
-  }
-
-  .demo-detail-panel {
-    transition: none;
-  }
-
-  .demo-paper-card {
-    transition: none;
+  .app-header-graph .app-header-graph-title-form { position: static; transform: none; width: 100%; }
+  .app-header-graph-query {
+    display: inline-block; min-width: 0; overflow: hidden; padding: 0.3125rem 0.5rem; border: none; border-radius: 0.5rem;
+    background: transparent; color: var(--text-primary); font-family: var(--font-sans), sans-serif; font-size: 0.8125rem;
+    font-weight: 500; line-height: 1.25rem; text-overflow: ellipsis; white-space: nowrap;
   }
 }
 
-.feeds-nav-link { display: flex; align-items: center; gap: .375rem; color: var(--text-secondary); text-decoration: none; font-size: .75rem; }
-.feeds-nav-link > .app-header-action-label { display: inline-flex; align-items: center; gap: .375rem; vertical-align: middle; }
-.feeds-new { font-size: .5625rem; font-weight: 500; line-height: 1.4; padding: .125rem .3rem; border-radius: .25rem; color: var(--accent); background: var(--accent-soft); }
-.feeds-mobile-link {
-  width: 100%;
-  gap: .625rem;
-  padding: .625rem .5rem;
-  border-radius: .5rem;
-  color: var(--text-primary);
-  font-family: var(--font-sans), sans-serif;
-  font-size: .875rem;
-  font-weight: 500;
-  transition: background .15s;
+/* Phones: the description opens under the whole header bar rather than under its button, so it stays on screen.
+   There is no ⌘↵ on a phone keyboard; closing the popover saves. */
+@media (max-width: 40rem) {
+  .app-header-graph .graph-description { position: static; }
+  .app-header-graph .graph-description-popover { top: calc(100% + 0.25rem); left: 0.5rem; right: 0.5rem; width: auto; transform: none; }
+  .app-header-graph .graph-description-keys { display: none; }
 }
-.feeds-mobile-link > svg { flex-shrink: 0; }
-.feeds-mobile-link:hover, .feeds-mobile-link:active { background: var(--bg-secondary); }
-.feeds-mobile-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Phones: the history list opens centred over the whole toolbar, not from the undo button near its right end. */
+@media (max-width: 40rem) {
+  .canvas-history { position: static !important; }
+  .canvas-history-popover { left: 50% !important; transform: translateX(-50%); width: min(17rem, calc(100vw - 2rem)) !important; }
+}
+
+/* Account: sign-in pill and avatar in the home header. */
+.account-button {
+  display: flex; align-items: center; height: 2rem; padding: 0 0.75rem; box-sizing: border-box;
+  border: 0.0625rem solid var(--border); border-radius: 0.4375rem; background: transparent;
+  color: var(--text-primary); font: 500 0.75rem var(--font-sans), sans-serif; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.account-button:hover { border-color: var(--text-tertiary); background: var(--bg-tertiary); }
+.account-avatar {
+  display: grid; place-items: center; width: 1.25rem; height: 1.25rem; overflow: hidden; flex-shrink: 0;
+  border-radius: 50%; background: var(--bg-tertiary);
+  color: var(--text-secondary); font: 600 0.5625rem var(--font-sans), sans-serif; text-decoration: none;
+}
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Google's real sign-in button sits invisibly over ours and takes the click (see GoogleSignIn.tsx). */
+.google-signin { position: relative; display: inline-flex; overflow: hidden; border-radius: 0.4375rem; }
+.google-signin-overlay { position: absolute; inset: 0; opacity: 0.0001; overflow: hidden; }
+/* Google's button takes keyboard focus but is invisible, so show the focus ring on the wrapper. */
+.google-signin:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.google-signin-overlay > div { position: absolute; top: 50%; left: 0; transform: translateY(-50%); }
+.google-signin:hover > button { border-color: var(--text-tertiary); background: var(--bg-tertiary); }
+
+/* Opening the meter inflates the battery like an air mattress: it unrolls to full width while flat, then each
+   cell fills out to full height, starting from the right end and travelling left. */
+@keyframes credit-bars-unroll {
+  0%   { opacity: 1; transform: scaleX(0); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+@keyframes credit-cell-inflate {
+  from { transform: scaleY(0.2); }
+  to   { transform: scaleY(1); }
+}
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars {
+  transform-origin: left center;
+  animation: credit-bars-unroll 400ms cubic-bezier(.3,.7,.2,1) both;
+}
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > * {
+  animation: credit-cell-inflate 260ms cubic-bezier(.3,.7,.2,1) both;
+}
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(1) { animation-delay: 200ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(2) { animation-delay: 245ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(3) { animation-delay: 290ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(4) { animation-delay: 335ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(5) { animation-delay: 380ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(6) { animation-delay: 425ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(7) { animation-delay: 470ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(8) { animation-delay: 515ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(9) { animation-delay: 560ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(10) { animation-delay: 605ms; }
+:is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > :nth-last-child(11) { animation-delay: 650ms; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars,
+  :is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > * { animation: none; }
+}

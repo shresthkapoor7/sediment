@@ -1,10 +1,12 @@
 from __future__ import annotations
+from app.actor import Actor
 
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
 from app.models import ChatRequest, GlobalChatRequest
+from app.routers import chat as chat_router
 from app.routers.chat import _compact_tool_result_for_event, _note_context_from_graph, chat, chat_global
 from app.services.chat_memory import ChatContext
 
@@ -119,7 +121,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(search_result["papers"][0]["openalexId"], "W3")
             change = await kwargs["tool_runner"](
-                "update_lineage",
+                "update_canvas_papers",
                 {
                     "addPaperIds": ["W3"],
                     "removePaperIds": ["W2", "W1"],
@@ -139,7 +141,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "lineageChanges": [change],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -198,7 +200,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
 
         async def answer(_papers, _question, **kwargs):
             await kwargs["tool_runner"]("search_openalex_papers", {"query": "added paper"})
-            first = await kwargs["tool_runner"]("update_lineage", {
+            first = await kwargs["tool_runner"]("update_canvas_papers", {
                 "addPaperIds": ["W3"],
                 "edges": [
                     {"parentPaperId": "W3", "childPaperId": "W1", "relation": "influenced"},
@@ -211,7 +213,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn({"paperId": "W3->W3", "reason": "edge_self_loop"}, first["skipped"])
             self.assertIn({"paperId": "W3->W1", "reason": "edge_invalid_relation"}, first["skipped"])
 
-            second = await kwargs["tool_runner"]("update_lineage", {
+            second = await kwargs["tool_runner"]("update_canvas_papers", {
                 "edges": [{"parentPaperId": "W1", "childPaperId": "W3", "relation": "inferred"}],
             })
             self.assertEqual(second["edges"], [{
@@ -220,7 +222,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "relation": "inferred",
             }])
 
-            duplicate = await kwargs["tool_runner"]("update_lineage", {
+            duplicate = await kwargs["tool_runner"]("update_canvas_papers", {
                 "edges": [{"parentPaperId": "W3", "childPaperId": "W1", "relation": "influenced"}],
             })
             self.assertEqual(duplicate["edges"], [])
@@ -234,7 +236,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "lineageChanges": [first, second],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -251,6 +253,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.highlightedPaperIds, ["W3"])
         self.assertEqual(response.lineageChanges[1]["edges"][0]["childOpenalexId"], "W3")
 
+    @patch.object(chat_router.settings, "full_paper_access_enabled", True)
     async def test_global_agent_can_search_cached_text_across_the_graph(self) -> None:
         memory = AsyncMock()
         memory.append.side_effect = [{"sequence_number": 1}, {"sequence_number": 2}]
@@ -274,7 +277,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 test_case.assertEqual(paper_ids, ["W1", "W2"])
                 test_case.assertEqual(query, "How do their methods differ?")
                 test_case.assertEqual(limit, 6)
-                test_case.assertEqual(billing_ip, "127.0.0.1")
+                test_case.assertEqual(billing_ip, "browser:00000000-0000-0000-0000-000000000002")
                 return {
                     "scope": "graph",
                     "query": query,
@@ -298,7 +301,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "citations": result["citations"],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -355,7 +358,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "citations": [],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -401,10 +404,14 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
         }
 
         async def answer(_papers, _question, **kwargs):
-            self.assertEqual(kwargs["timeline_note_index"], [
-                {"id": "note-green", "kind": "field_note", "color": "green", "connectedPaperIds": ["W1"]},
-                {"id": "note-green-2", "kind": "todo", "color": "green", "connectedPaperIds": []},
-            ])
+            self.assertEqual(
+                [{key: value for key, value in note.items() if key != "textStart"} for note in kwargs["timeline_note_index"]],
+                [
+                    {"id": "note-green", "kind": "field_note", "color": "green", "connectedPaperIds": ["W1"]},
+                    {"id": "note-green-2", "kind": "todo", "color": "green", "connectedPaperIds": []},
+                ],
+            )
+            self.assertTrue(all(note["textStart"] for note in kwargs["timeline_note_index"]))
             green_notes = await kwargs["tool_runner"]("read_timeline_notes", {"colors": ["green"]})
             self.assertEqual({note["id"] for note in green_notes["notes"]}, {"note-green", "note-green-2"})
 
@@ -414,7 +421,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(duplicate["connections"], [])
             self.assertIn({"noteId": "note-green", "reason": "note_connection_duplicate"}, duplicate["skipped"])
 
-            wrong_lineage = await kwargs["tool_runner"]("update_lineage", {
+            wrong_lineage = await kwargs["tool_runner"]("update_canvas_papers", {
                 "edges": [{"parentOpenalexId": "W1", "childOpenalexId": "W2", "relation": "influenced"}],
             })
             self.assertEqual(wrong_lineage["status"], "error")
@@ -456,7 +463,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "noteChanges": [created, updated],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -520,7 +527,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(untouched["notes"][0]["connections"], [])
             return {"text": "No changes were needed.", "highlightedPaperIds": [], "suggestion": None, "toolUses": [], "citations": []}
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             papers=papers,
             question="Create a note and connect a canvas note.",
@@ -554,7 +561,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "nodeColorChanges": colored["nodeColorChanges"],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             papers=[
                 {"openalexId": "W1", "title": "Root Paper", "year": 2017, "summary": "Root"},
@@ -599,7 +606,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "nodeColorChanges": changed["nodeColorChanges"],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             papers=[
                 {"openalexId": "W1", "title": "Root Paper", "year": 2017, "summary": "Root"},
@@ -634,7 +641,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             )
             return {"text": "The green paper is Root Paper.", "highlightedPaperIds": ["W1"], "suggestion": None, "toolUses": [], "citations": []}
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             papers=[
                 {"openalexId": "W1", "title": "Root Paper", "year": 2017, "summary": "Root"},
@@ -653,6 +660,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.highlightedPaperIds, ["W1"])
 
+    @patch.object(chat_router.settings, "full_paper_access_enabled", True)
     async def test_global_pending_confirmation_without_paper_id_uses_mentioned_paper(self) -> None:
         memory = AsyncMock()
         memory.append.side_effect = [
@@ -696,7 +704,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "citations": [],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -718,7 +726,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
         ingestion.ingest.assert_awaited_once_with(
             "W1",
             graph["data"]["nodes"]["1"]["paper"],
-            billing_ip="127.0.0.1",
+            billing_ip="browser:00000000-0000-0000-0000-000000000002",
         )
 
     async def test_global_chat_persists_mentioned_papers_with_the_user_message(self) -> None:
@@ -751,7 +759,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "citations": [],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = GlobalChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -807,7 +815,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("tool_runner", kwargs)
             return {"text": "Answer", "suggestion": None, "toolUses": [], "citations": []}
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = ChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -866,7 +874,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
                 "citations": [],
             }
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = ChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",
@@ -928,7 +936,7 @@ class PersistentChatRouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["status"], "ready")
             return {"text": "Indexed.", "suggestion": None, "toolUses": [], "citations": []}
 
-        request = SimpleNamespace(state=SimpleNamespace(verified_client_ip="127.0.0.1"), client=None)
+        request = Actor(kind="browser", id="00000000-0000-0000-0000-000000000002", ip="127.0.0.1")
         req = ChatRequest(
             graphId="00000000-0000-0000-0000-000000000001",
             userId="00000000-0000-0000-0000-000000000002",

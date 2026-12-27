@@ -1,8 +1,9 @@
 import logging
 import secrets
 import uuid
+from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 
 from ..config import settings as app_settings
 from ..db.supabase import SupabaseAPIError, SupabaseClient, SupabaseConfigError
@@ -13,7 +14,15 @@ from ..services.special_notes import (
     format_special_note_storage_quota,
     redact_special_notes_from_shared_graph_data,
 )
+from ..services.canvas_authors import author_of, fold_authors
 from ..models import (
+    CanvasAuthorsResponse,
+    CanvasDetailsResponse,
+    CanvasVersion,
+    CanvasVersionData,
+    CanvasVersionsResponse,
+    CommitCanvasOpsRequest,
+    CommitCanvasOpsResponse,
     GraphListItem,
     GraphListResponse,
     GraphRecord,
@@ -23,11 +32,13 @@ from ..models import (
     SpecialNoteFile,
     SpecialNoteFileListResponse,
     SpecialNoteFileUrl,
+    UpdateCanvasDetailsRequest,
     UpdateGraphRequest,
     UserRecord,
     UserUpsertRequest,
 )
 
+from ..actor import Actor, current_actor, current_actor_id, owned_by
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
@@ -59,6 +70,7 @@ def to_graph_record(row: dict) -> GraphRecord:
         shareId=row.get("share_id"),
         createdAt=row["created_at"],
         updatedAt=row["updated_at"],
+        version=row.get("version") or 0,
     )
 
 
@@ -74,21 +86,23 @@ def to_special_note_file(row: dict) -> SpecialNoteFile:
 
 
 @router.post("/users", response_model=UserRecord)
-async def upsert_user(req: UserUpsertRequest):
+async def upsert_user(req: UserUpsertRequest, actor: Actor = Depends(current_actor)):
+    req = req.model_copy(update={"id": actor.id})
     if not req.id.strip():
         raise HTTPException(status_code=400, detail="id required")
 
     try:
         row = await get_db().upsert_user(req.id.strip())
     except SupabaseAPIError as e:
-        logger.warning("User upsert failed for user_id=%r", req.id, exc_info=e)
+        logger.warning("User upsert failed", exc_info=e)
         raise HTTPException(status_code=502, detail="Persistence service is currently unavailable.") from e
 
     return UserRecord(**row)
 
 
 @router.post("/graphs", response_model=GraphRecord)
-async def create_graph(req: SaveGraphRequest):
+async def create_graph(req: SaveGraphRequest, actor: Actor = Depends(current_actor)):
+    req = owned_by(req, actor)
     if not req.userId.strip():
         raise HTTPException(status_code=400, detail="userId required")
     if not req.query.strip():
@@ -107,14 +121,15 @@ async def create_graph(req: SaveGraphRequest):
         await db.upsert_user(req.userId.strip())
         row = await db.create_graph(payload)
     except SupabaseAPIError as e:
-        logger.warning("Graph create failed for user_id=%r", req.userId, exc_info=e)
+        logger.warning("Graph create failed", exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to save graph.") from e
 
     return to_graph_record(row)
 
 
 @router.patch("/graphs/{graph_id}", response_model=GraphRecord)
-async def update_graph(graph_id: str, req: UpdateGraphRequest):
+async def update_graph(graph_id: str, req: UpdateGraphRequest, actor: Actor = Depends(current_actor)):
+    req = owned_by(req, actor)
     if not req.userId.strip():
         raise HTTPException(status_code=400, detail="userId required")
 
@@ -134,7 +149,7 @@ async def update_graph(graph_id: str, req: UpdateGraphRequest):
     try:
         row = await get_db().update_graph(graph_id, req.userId.strip(), payload)
     except SupabaseAPIError as e:
-        logger.warning("Graph update failed for graph_id=%r user_id=%r", graph_id, req.userId, exc_info=e)
+        logger.warning("Graph update failed for graph_id=%r", graph_id, exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to update graph.") from e
 
     if not row:
@@ -143,8 +158,109 @@ async def update_graph(graph_id: str, req: UpdateGraphRequest):
     return to_graph_record(row)
 
 
+@router.patch("/graphs/{graph_id}/details", response_model=CanvasDetailsResponse)
+async def update_graph_details(graph_id: str, req: UpdateCanvasDetailsRequest, userId: str = Depends(current_actor_id)):
+    """Sets the title, the description or both without touching the rest of the canvas's metadata."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    patch: dict[str, str] = {}
+    if req.title is not None:
+        patch.update(title=req.title, titleSetBy=req.setBy)
+    if req.description is not None:
+        patch.update(description=req.description, descriptionSetBy=req.setBy)
+    if not patch:
+        raise HTTPException(status_code=400, detail="title or description required")
+    try:
+        metadata = await get_db().rpc("update_graph_metadata", {"p_graph_id": graph, "p_user_id": owner, "p_patch": patch})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas details update failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to update the canvas.") from e
+    if not isinstance(metadata, dict):
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasDetailsResponse(title=metadata.get("title") or "", description=metadata.get("description") or "")
+
+
+@router.post("/graphs/{graph_id}/ops/commit", response_model=CommitCanvasOpsResponse)
+async def commit_canvas_ops(graph_id: str, req: CommitCanvasOpsRequest, actor: Actor = Depends(current_actor)):
+    """Stores the result of a batch of canvas operations if the canvas is still at `baseVersion`, and logs them.
+
+    409 means someone else changed the canvas first: the caller reloads, re-applies its operations and retries.
+    """
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(actor.id, "userId")
+    # The source is taken from the token, not the request: OAuth-client tokens are MCP, nothing else may claim it.
+    via = "mcp" if actor.client_id else ("ui" if req.via == "mcp" else req.via)
+    try:
+        version = await get_db().rpc("commit_canvas_ops", {
+            "p_graph_id": graph, "p_user_id": owner, "p_base_version": req.baseVersion, "p_data": req.data,
+            "p_ops": req.ops, "p_actor_kind": actor.kind, "p_actor_id": actor.id, "p_via": via,
+            "p_batch_id": str(req.batchId) if req.batchId else None, "p_client_id": actor.client_id,
+        })
+    except SupabaseAPIError as e:
+        logger.warning("Canvas commit failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to save the canvas.") from e
+    if isinstance(version, list):
+        version = version[0] if version else None
+    if not isinstance(version, dict):
+        raise HTTPException(status_code=409, detail="The canvas changed; reload and try again.")
+    return CommitCanvasOpsResponse(version=int(version["version"]), duplicate=bool(version.get("duplicate")))
+
+
+@router.get("/graphs/{graph_id}/authors", response_model=CanvasAuthorsResponse)
+async def get_graph_authors(graph_id: str, userId: str = Depends(current_actor_id)):
+    """Who added each paper and note, for the marks on the canvas."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        events = await get_db().rpc("canvas_author_events", {"p_graph_id": graph, "p_user_id": owner})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas authors failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load who added what.") from e
+    if events is None:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasAuthorsResponse(items=fold_authors(events, owner))
+
+
+@router.get("/graphs/{graph_id}/versions", response_model=CanvasVersionsResponse)
+async def list_graph_versions(graph_id: str, userId: str = Depends(current_actor_id)):
+    """The canvas's version history, newest first, without the canvases themselves."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        rows = await get_db().rpc("list_canvas_versions", {"p_graph_id": graph, "p_user_id": owner})
+    except SupabaseAPIError as e:
+        logger.warning("Canvas versions failed for graph_id=%r", graph_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load the version history.") from e
+    if rows is None:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return CanvasVersionsResponse(items=[
+        CanvasVersion(id=row["id"], version=row["version"], startedAt=row["startedAt"], endedAt=row["endedAt"], restoredFrom=row.get("restoredFrom"),
+                      author=author_of(row, owner) if row.get("via") else None)
+        for row in rows
+    ])
+
+
+@router.get("/graphs/{graph_id}/versions/{version_id}", response_model=CanvasVersionData)
+async def get_graph_version(
+    graph_id: str, version_id: int, version: Optional[int] = None, userId: str = Depends(current_actor_id),
+):
+    """The canvas of one version. With `version`, only if it still holds that version of the canvas."""
+    graph = _normalise_uuid(graph_id, "graphId")
+    owner = _normalise_uuid(userId, "userId")
+    try:
+        data = await get_db().rpc("get_canvas_version", {
+            "p_graph_id": graph, "p_user_id": owner, "p_version_id": version_id, "p_version": version,
+        })
+    except SupabaseAPIError as e:
+        logger.warning("Canvas version failed for graph_id=%r version_id=%r", graph_id, version_id, exc_info=e)
+        raise HTTPException(status_code=502, detail="Failed to load this version.") from e
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=404, detail="version not found")
+    return CanvasVersionData(data=data)
+
+
 @router.post("/graphs/{graph_id}/share", response_model=ShareGraphResponse)
-async def share_graph(graph_id: str, userId: str = Query(...)):
+async def share_graph(graph_id: str, userId: str = Depends(current_actor_id)):
     if not userId.strip():
         raise HTTPException(status_code=400, detail="userId required")
 
@@ -152,7 +268,7 @@ async def share_graph(graph_id: str, userId: str = Query(...)):
         db = get_db()
         existing = await db.get_graph(graph_id, userId.strip())
     except SupabaseAPIError as e:
-        logger.warning("Graph lookup failed before share for graph_id=%r user_id=%r", graph_id, userId, exc_info=e)
+        logger.warning("Graph lookup failed before share for graph_id=%r", graph_id, exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to load graph.") from e
 
     if not existing:
@@ -164,7 +280,7 @@ async def share_graph(graph_id: str, userId: str = Query(...)):
         try:
             updated = await db.share_graph(graph_id, userId.strip(), share_id)
         except SupabaseAPIError as e:
-            logger.warning("Graph share failed for graph_id=%r user_id=%r", graph_id, userId, exc_info=e)
+            logger.warning("Graph share failed for graph_id=%r", graph_id, exc_info=e)
             raise HTTPException(status_code=502, detail="Failed to create share link.") from e
 
         if not updated or updated.get("share_id") != share_id:
@@ -202,7 +318,7 @@ async def get_shared_graph(share_id: str):
 
 @router.get("/graphs", response_model=GraphListResponse)
 async def list_graphs(
-    userId: str = Query(...),
+    userId: str = Depends(current_actor_id),
     limit: int = Query(10, ge=1, le=50),
     offset: int = Query(0, ge=0),
 ):
@@ -213,7 +329,7 @@ async def list_graphs(
     try:
         rows = await get_db().list_graphs(userId.strip(), limit=fetch_limit, offset=offset)
     except SupabaseAPIError as e:
-        logger.warning("Graph list failed for user_id=%r", userId, exc_info=e)
+        logger.warning("Graph list failed", exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to list graphs.") from e
 
     page_rows = rows[:limit]
@@ -235,14 +351,14 @@ async def list_graphs(
 
 
 @router.get("/graphs/{graph_id}", response_model=GraphRecord)
-async def get_graph(graph_id: str, userId: str = Query(...)):
+async def get_graph(graph_id: str, userId: str = Depends(current_actor_id)):
     if not userId.strip():
         raise HTTPException(status_code=400, detail="userId required")
 
     try:
         row = await get_db().get_graph(graph_id, userId.strip())
     except SupabaseAPIError as e:
-        logger.warning("Graph fetch failed for graph_id=%r user_id=%r", graph_id, userId, exc_info=e)
+        logger.warning("Graph fetch failed for graph_id=%r", graph_id, exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to load graph.") from e
 
     if not row:
@@ -252,7 +368,7 @@ async def get_graph(graph_id: str, userId: str = Query(...)):
 
 
 @router.get("/graphs/{graph_id}/special-notes", response_model=SpecialNoteFileListResponse)
-async def list_special_note_files(graph_id: str, userId: str = Query(...)):
+async def list_special_note_files(graph_id: str, userId: str = Depends(current_actor_id)):
     user_id = _normalise_uuid(userId, "userId")
     graph_id = _normalise_uuid(graph_id, "graphId")
     try:
@@ -263,7 +379,7 @@ async def list_special_note_files(graph_id: str, userId: str = Query(...)):
         rows = await db.list_special_note_files(graph_id, user_id)
         used_bytes = await db.get_special_note_storage_usage(user_id)
     except SupabaseAPIError as e:
-        logger.warning("Special note list failed for graph_id=%r user_id=%r", graph_id, user_id, exc_info=e)
+        logger.warning("Special note list failed for graph_id=%r", graph_id, exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to load special notes.") from e
 
     return SpecialNoteFileListResponse(
@@ -276,7 +392,7 @@ async def list_special_note_files(graph_id: str, userId: str = Query(...)):
 @router.post("/graphs/{graph_id}/special-notes", response_model=SpecialNoteFile, status_code=201)
 async def upload_special_note_file(
     graph_id: str,
-    userId: str = Form(...),
+    userId: str = Depends(current_actor_id),
     file: UploadFile = File(...),
 ):
     user_id = _normalise_uuid(userId, "userId")
@@ -286,7 +402,7 @@ async def upload_special_note_file(
             db = get_db()
             graph = await db.get_graph(graph_id, user_id)
         except SupabaseAPIError as e:
-            logger.warning("Special note graph lookup failed for graph_id=%r user_id=%r", graph_id, user_id, exc_info=e)
+            logger.warning("Special note graph lookup failed for graph_id=%r", graph_id, exc_info=e)
             raise HTTPException(status_code=502, detail="Failed to load graph.") from e
         if not graph:
             raise HTTPException(status_code=404, detail="graph not found")
@@ -326,7 +442,7 @@ async def upload_special_note_file(
             raise HTTPException(status_code=409, detail=f"Your {quota} special note storage is full. Delete a previous special note to add this file.") from e
         if e.sqlstate == "P0002":
             raise HTTPException(status_code=404, detail="graph not found") from e
-        logger.warning("Special note reservation failed for graph_id=%r user_id=%r", graph_id, user_id, exc_info=e)
+        logger.warning("Special note reservation failed for graph_id=%r", graph_id, exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to reserve special note storage.") from e
 
     try:
@@ -347,7 +463,7 @@ async def upload_special_note_file(
 
 
 @router.get("/graphs/{graph_id}/special-notes/{file_id}/url", response_model=SpecialNoteFileUrl)
-async def get_special_note_file_url(graph_id: str, file_id: str, userId: str = Query(...)):
+async def get_special_note_file_url(graph_id: str, file_id: str, userId: str = Depends(current_actor_id)):
     user_id = _normalise_uuid(userId, "userId")
     graph_id = _normalise_uuid(graph_id, "graphId")
     file_id = _normalise_uuid(file_id, "fileId")
@@ -368,7 +484,7 @@ async def get_special_note_file_url(graph_id: str, file_id: str, userId: str = Q
 
 
 @router.delete("/graphs/{graph_id}/special-notes/{file_id}", status_code=204)
-async def delete_special_note_file(graph_id: str, file_id: str, userId: str = Query(...)):
+async def delete_special_note_file(graph_id: str, file_id: str, userId: str = Depends(current_actor_id)):
     user_id = _normalise_uuid(userId, "userId")
     graph_id = _normalise_uuid(graph_id, "graphId")
     file_id = _normalise_uuid(file_id, "fileId")
@@ -388,7 +504,7 @@ async def delete_special_note_file(graph_id: str, file_id: str, userId: str = Qu
 
 
 @router.delete("/graphs/{graph_id}", status_code=204)
-async def delete_graph(graph_id: str, userId: str = Query(...)):
+async def delete_graph(graph_id: str, userId: str = Depends(current_actor_id)):
     if not userId.strip():
         raise HTTPException(status_code=400, detail="userId required")
 
@@ -407,7 +523,7 @@ async def delete_graph(graph_id: str, userId: str = Query(...)):
                         special_note_file["id"],
                     )
     except SupabaseAPIError as e:
-        logger.warning("Graph deletion failed for graph_id=%r user_id=%r", graph_id, userId, exc_info=e)
+        logger.warning("Graph deletion failed for graph_id=%r", graph_id, exc_info=e)
         raise HTTPException(status_code=502, detail="Failed to delete graph.") from e
 
     if not row:

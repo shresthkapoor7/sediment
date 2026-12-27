@@ -65,6 +65,25 @@ class SupabaseClient:
             expect_single=True,
         )
 
+    async def get_workspace_layout(self, user_id: str) -> list[Any] | None:
+        row = await self._request(
+            "GET",
+            f"/rest/v1/workspace_layouts?select=categories&user_id=eq.{quote(user_id, safe='')}",
+            expect_single=True,
+            allow_empty=True,
+        )
+        return row.get("categories") if row else None
+
+    async def save_workspace_layout(self, user_id: str, categories: list[Any]) -> None:
+        await self.upsert_user(user_id)
+        await self._request(
+            "POST",
+            "/rest/v1/workspace_layouts?on_conflict=user_id",
+            json={"user_id": user_id, "categories": categories, "updated_at": datetime.now(timezone.utc).isoformat()},
+            headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+            allow_empty=True,
+        )
+
     async def create_graph(self, payload: dict[str, Any]) -> dict[str, Any]:
         return await self._request(
             "POST",
@@ -93,7 +112,7 @@ class SupabaseClient:
     async def get_graph(self, graph_id: str, user_id: str) -> dict[str, Any] | None:
         query = (
             "/rest/v1/graphs"
-            "?select=id,user_id,query,data,metadata,seed_paper_id,is_public,share_id,created_at,updated_at"
+            "?select=id,user_id,query,data,metadata,seed_paper_id,is_public,share_id,created_at,updated_at,version"
             f"&id=eq.{quote(graph_id, safe='')}"
             f"&user_id=eq.{quote(user_id, safe='')}"
             "&deleted_at=is.null"
@@ -288,6 +307,61 @@ class SupabaseClient:
             },
             expect_single=True,
         )
+
+    _CHAT_SESSION_COLUMNS = "id,graph_id,user_id,scope,paper_openalex_id,title,summary,summary_through_sequence,created_at,updated_at"
+
+    async def list_graph_chat_sessions(self, graph_id: str, user_id: str) -> list[dict[str, Any]]:
+        """Every agent chat on a canvas, oldest first."""
+        query = (
+            "/rest/v1/chat_sessions"
+            f"?select={self._CHAT_SESSION_COLUMNS}"
+            f"&graph_id=eq.{quote(graph_id, safe='')}"
+            f"&user_id=eq.{quote(user_id, safe='')}"
+            "&scope=eq.graph"
+            "&order=created_at.asc"
+            "&limit=50"
+        )
+        return await self._request("GET", query) or []
+
+    async def get_graph_chat_session(self, graph_id: str, user_id: str, session_id: str) -> dict[str, Any] | None:
+        query = (
+            "/rest/v1/chat_sessions"
+            f"?select={self._CHAT_SESSION_COLUMNS}"
+            f"&id=eq.{quote(session_id, safe='')}"
+            f"&graph_id=eq.{quote(graph_id, safe='')}"
+            f"&user_id=eq.{quote(user_id, safe='')}"
+            "&scope=eq.graph"
+            "&limit=1"
+        )
+        return await self._request("GET", query, expect_single=True, allow_empty=True)
+
+    async def create_graph_chat_session(self, graph_id: str, user_id: str, title: str | None = None) -> dict[str, Any]:
+        """Start another agent chat on a canvas. The caller checks the canvas belongs to the user."""
+        return await self._request(
+            "POST",
+            f"/rest/v1/chat_sessions?select={self._CHAT_SESSION_COLUMNS}",
+            json={"graph_id": graph_id, "user_id": user_id, "scope": "graph", "title": title},
+            headers={"Prefer": "return=representation"},
+            expect_single=True,
+        )
+
+    async def update_chat_session_title(self, session_id: str, user_id: str, title: str) -> None:
+        query = (
+            "/rest/v1/chat_sessions"
+            f"?id=eq.{quote(session_id, safe='')}"
+            f"&user_id=eq.{quote(user_id, safe='')}"
+        )
+        await self._request("PATCH", query, json={"title": title}, headers={"Prefer": "return=minimal"}, allow_empty=True)
+
+    async def delete_graph_chat_session(self, graph_id: str, user_id: str, session_id: str) -> None:
+        query = (
+            "/rest/v1/chat_sessions"
+            f"?id=eq.{quote(session_id, safe='')}"
+            f"&graph_id=eq.{quote(graph_id, safe='')}"
+            f"&user_id=eq.{quote(user_id, safe='')}"
+            "&scope=eq.graph"
+        )
+        await self._request("DELETE", query, headers={"Prefer": "return=minimal"}, allow_empty=True)
 
     async def list_chat_messages(
         self,
