@@ -4,8 +4,8 @@ Thanks for wanting to help. Sediment is small and moves fast, so a short convers
 
 ## Before you start
 
-- **Star the repo before opening a pull request.** It's a quick check that a human is on the other end. Pull requests from accounts that haven't starred it are closed automatically; star it and reopen.
-- **Link the issue** your pull request addresses (for example `Closes #123`).
+- **Star the repo before opening a pull request.** It's a quick check that a human is on the other end. Pull requests from accounts that haven't starred it get a `needs star` label and won't be reviewed until it's fixed.
+- **Link the issue** your pull request addresses (for example `Closes #123`). Pull requests without one get a `no linked issue` label and won't be reviewed until it's added.
 - **Bugs:** open an issue with what you did, what you expected and what happened. A screenshot helps.
 - **Small fixes** (typos, clear bugs, polish): open a pull request directly.
 - **Features or larger changes:** open an issue first so we can agree on the approach. Sediment has a clear direction (an agent-led research canvas, not an auto-generated graph), and some good ideas may not fit it.
