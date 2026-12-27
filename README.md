@@ -65,7 +65,7 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Thanks
 
-Sediment borrows ideas from two projects we like a lot. [Excalidraw](https://github.com/excalidraw/excalidraw) inspired the canvas: its plain, hand-made look and the minimap. [T3 Code](https://github.com/pingdotgg/t3code) inspired artifacts, which work like its in-chat HTML previews, and citing text from a reply. Thank you to both teams.
+Parts of Sediment are inspired by [Excalidraw](https://github.com/excalidraw/excalidraw) (the canvas) and [T3 Code](https://github.com/pingdotgg/t3code) (artifacts and citing text).
 
 ## License
 

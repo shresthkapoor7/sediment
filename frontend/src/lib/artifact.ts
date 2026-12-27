@@ -61,9 +61,9 @@ const THEME_VARIABLES: Array<[string, string]> = [
 
 const COLOR_VALUE = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i;
 
-export function readArtifactTheme(): Record<string, string> {
+export function readArtifactTheme(element?: Element): Record<string, string> {
   if (typeof document === "undefined") return {};
-  const style = getComputedStyle(document.documentElement);
+  const style = getComputedStyle(element ?? document.documentElement);
   const theme: Record<string, string> = {};
   for (const [name, source] of THEME_VARIABLES) {
     const value = style.getPropertyValue(source).trim();
@@ -71,6 +71,32 @@ export function readArtifactTheme(): Record<string, string> {
     if (COLOR_VALUE.test(value)) theme[name] = value;
   }
   return theme;
+}
+
+const VAR_ATTRIBUTES = ["fill", "stroke", "stop-color", "flood-color", "lighting-color", "color", "font-family"];
+
+/**
+ * SVG attributes don't resolve CSS variables (`fill="var(--text)"` draws black), but the same value as a style does.
+ * Moves such attributes into `style`. Uses DOMParser, which never runs scripts or loads anything.
+ */
+export function resolveVariableAttributes(html: string): string {
+  if (typeof DOMParser === "undefined" || !html.includes("var(")) return html;
+  const doc = new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${html}</body></html>`, "text/html");
+  let changed = false;
+  for (const element of Array.from(doc.body.querySelectorAll("*"))) {
+    for (const name of VAR_ATTRIBUTES) {
+      const value = element.getAttribute(name);
+      if (!value || !value.includes("var(")) continue;
+      const style = element.getAttribute("style");
+      // An inline style already setting the property wins, as it would have anyway.
+      if (!style || !new RegExp(`(^|;)\\s*${name}\\s*:`).test(style)) {
+        element.setAttribute("style", `${name}:${value};${style ?? ""}`);
+      }
+      element.removeAttribute(name);
+      changed = true;
+    }
+  }
+  return changed ? doc.body.innerHTML : html;
 }
 
 /** The whole document given to the frame: our policy and base styles first, the artifact's HTML after. */
