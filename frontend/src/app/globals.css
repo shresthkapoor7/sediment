@@ -883,39 +883,6 @@ html[data-theme="dark"] .notfound-shell {
   color: var(--on-accent);
 }
 
-/* ── Chat research-trail disclosure ── */
-.chat-trace-summary {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  list-style: none;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: color 120ms ease;
-}
-.chat-trace-summary::-webkit-details-marker {
-  display: none;
-}
-.chat-trace-summary::before {
-  content: "";
-  flex-shrink: 0;
-  width: 0.4375rem;
-  height: 0.4375rem;
-  border-right: 0.09375rem solid var(--text-tertiary);
-  border-bottom: 0.09375rem solid var(--text-tertiary);
-  transform: translateY(-0.0625rem) rotate(-45deg);
-  transition: transform 150ms ease, border-color 120ms ease;
-}
-.chat-trace-summary:hover {
-  color: var(--text-primary);
-}
-.chat-trace-summary:hover::before {
-  border-color: var(--accent);
-}
-details[open] > .chat-trace-summary::before {
-  transform: translateY(-0.125rem) rotate(45deg);
-}
-
 /* ── Scrollbar ── */
 ::-webkit-scrollbar {
   width: 0.25rem;
