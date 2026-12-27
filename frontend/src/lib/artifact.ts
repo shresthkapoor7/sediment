@@ -75,7 +75,11 @@ export function readArtifactTheme(): Record<string, string> {
 
 /** The whole document given to the frame: our policy and base styles first, the artifact's HTML after. */
 export function buildArtifactDocument(html: string, theme: Record<string, string>): string {
-  const variables = Object.entries(theme).map(([name, value]) => `${name}:${value};`).join("");
+  // Checked again here, so no value can close the stylesheet whatever the caller passes.
+  const variables = Object.entries(theme)
+    .filter(([name, value]) => /^--[a-z0-9-]+$/.test(name) && COLOR_VALUE.test(value))
+    .map(([name, value]) => `${name}:${value};`)
+    .join("");
   return `<!DOCTYPE html><html><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="${ARTIFACT_CSP}">`
     + `<style>:root{${variables}--radius:8px;`
