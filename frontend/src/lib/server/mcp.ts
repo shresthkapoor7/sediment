@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getBackendBaseUrl } from "@/app/api/_lib/backend-proxy";
 import { MAX_GRAPH_DESCRIPTION_LENGTH, type CanvasOp } from "@/lib/canvas-ops";
 import { commitCanvasOps } from "@/lib/server/canvas-commit";
+import { MAX_ARTIFACT_HTML_CHARS, cleanArtifact, isArtifactNote, safeSourceUrl } from "@/lib/artifact";
 import { createEmptyTimeline } from "@/lib/timeline-builder";
 import type { GraphPaper, TimelineData, TimelineNoteKind } from "@/lib/types";
 
@@ -34,10 +35,14 @@ function summarize(id: string, title: string, description: string, data: Timelin
       from: byNumeric.get(Number(parent)), to: byNumeric.get(child),
       relation: data.edgeRelations?.[`${parent}-${child}`] ?? "influenced",
     }))),
-    notes: Object.values(data.notes ?? {}).map((note) => ({
+    notes: Object.values(data.notes ?? {}).filter((note) => !isArtifactNote(note)).map((note) => ({
       id: note.id, kind: note.kind ?? "field_note", text: note.text,
       about: (data.noteEdges ?? []).filter((edge) => edge.noteId === note.id).map((edge) => byNumeric.get(edge.nodeId)),
     })),
+    // Titles only: get_artifact returns an artifact's HTML.
+    artifacts: Object.values(data.notes ?? {}).flatMap((note) => note.artifact ? [{
+      id: note.id, title: note.artifact.title, description: note.artifact.description ?? "", sources: note.artifact.sources.length,
+    }] : []),
   };
 }
 
@@ -207,6 +212,98 @@ export function createSedimentMcpServer(token: string): McpServer {
       }],
     }]);
     return text({ noteId });
+  }));
+
+  const ARTIFACT_HTML = "The body of a small self-contained page (inline <style>/<script> allowed). It runs sandboxed with "
+    + "no network, so no CDNs, fetch, external images or fonts. On the canvas it is shown with scripts off, so draw the content "
+    + "in plain HTML and inline SVG and keep scripts for interaction. Leave the background alone and "
+    + "use the CSS variables --text, --muted, --border, --surface, --accent, --chart-1 to --chart-6, --radius, --font-sans "
+    + `and --font-mono so it fits the app in light and dark mode. At most ${MAX_ARTIFACT_HTML_CHARS} characters.`;
+  const artifactSources = z.array(z.object({
+    label: z.string().trim().min(1).max(200),
+    paperId: z.string().max(200).optional().describe("OpenAlex ID of a paper on the canvas"),
+    url: z.string().max(500).optional().describe("http(s) link the content comes from"),
+  })).min(1).max(12).describe("Where every number or claim in the artifact comes from.");
+  /** Sources that point at a paper on the canvas or an http(s) link; anything else is refused. */
+  const checkSources = (data: TimelineData, sources: z.infer<typeof artifactSources>) => {
+    const onCanvas = new Set(Object.values(data.nodes).map((node) => node.paper.openalexId.toUpperCase().replace(/^HTTPS:\/\/OPENALEX\.ORG\//, "")));
+    for (const source of sources) {
+      if (!source.paperId && !source.url) return `Source "${source.label}" needs a paperId or a url.`;
+      if (source.paperId && !onCanvas.has(source.paperId.toUpperCase().replace(/^HTTPS:\/\/OPENALEX\.ORG\//, ""))) return `Paper ${source.paperId} is not on this canvas.`;
+      if (source.url && !safeSourceUrl(source)) return `Source "${source.label}" needs an http(s) url.`;
+    }
+    return null;
+  };
+
+  server.registerTool("add_artifact", {
+    title: "Add an artifact",
+    description: "Put an artifact on a canvas: a small HTML page such as a chart, timeline, comparison table or diagram, "
+      + "built from the canvas's papers or other cited data. Use it when the researcher asks for something visual. " + ARTIFACT_HTML,
+    inputSchema: {
+      canvasId: z.string(),
+      title: z.string().trim().min(1).max(120),
+      description: z.string().trim().max(400).optional(),
+      html: z.string().min(1).max(MAX_ARTIFACT_HTML_CHARS),
+      sources: artifactSources,
+      aboutOpenalexIds: z.array(z.string()).max(5).optional(),
+    },
+  }, ({ canvasId, title, description, html, sources, aboutOpenalexIds }) => run(async () => {
+    const graph = await api(`/graphs/${encodeURIComponent(canvasId)}`) as { data: TimelineData };
+    const problem = checkSources(graph.data, sources);
+    if (problem) return failure(problem);
+    const artifact = cleanArtifact({ title, description, html, sources });
+    if (!artifact) return failure("The artifact could not be read.");
+    const noteId = `note-artifact-${crypto.randomUUID()}`;
+    await edit(canvasId, [{
+      type: "note_changes",
+      changes: [{
+        createdNotes: [{ id: noteId, text: artifact.title, kind: "artifact", artifact }],
+        updatedNotes: [], deletedNoteIds: [], disconnections: [],
+        connections: (aboutOpenalexIds ?? []).map((paperId) => ({ noteId, paperId, relation: "about" as const })),
+      }],
+    }]);
+    return text({ artifactId: noteId });
+  }));
+
+  server.registerTool("get_artifact", {
+    title: "Read an artifact",
+    description: "An artifact's title, description, HTML and sources.",
+    inputSchema: { canvasId: z.string(), artifactId: z.string() },
+    annotations: { readOnlyHint: true },
+  }, ({ canvasId, artifactId }) => run(async () => {
+    const graph = await api(`/graphs/${encodeURIComponent(canvasId)}`) as { data: TimelineData };
+    const artifact = graph.data.notes?.[artifactId]?.artifact;
+    return artifact ? text({ artifactId, ...artifact }) : failure("No artifact with that id on this canvas.");
+  }));
+
+  server.registerTool("update_artifact", {
+    title: "Change an artifact",
+    description: "Change an artifact's title, description, HTML or sources. Fields left out stay as they are; html replaces "
+      + "the whole page, so read it with get_artifact first. " + ARTIFACT_HTML,
+    inputSchema: {
+      canvasId: z.string(),
+      artifactId: z.string(),
+      title: z.string().trim().min(1).max(120).optional(),
+      description: z.string().trim().max(400).optional(),
+      html: z.string().min(1).max(MAX_ARTIFACT_HTML_CHARS).optional(),
+      sources: artifactSources.optional(),
+    },
+    annotations: { idempotentHint: true },
+  }, ({ canvasId, artifactId, title, description, html, sources }) => run(async () => {
+    const graph = await api(`/graphs/${encodeURIComponent(canvasId)}`) as { data: TimelineData };
+    const current = graph.data.notes?.[artifactId]?.artifact;
+    if (!current) return failure("No artifact with that id on this canvas.");
+    if (sources) {
+      const problem = checkSources(graph.data, sources);
+      if (problem) return failure(problem);
+    }
+    const artifact = cleanArtifact({ ...current, ...(title ? { title } : {}), ...(description !== undefined ? { description } : {}), ...(html ? { html } : {}), ...(sources ? { sources } : {}) });
+    if (!artifact) return failure("The artifact could not be read.");
+    await edit(canvasId, [{
+      type: "note_changes",
+      changes: [{ createdNotes: [], updatedNotes: [{ noteId: artifactId, patch: { text: artifact.title, artifact } }], deletedNoteIds: [], connections: [], disconnections: [] }],
+    }]);
+    return text({ artifactId, changed: true });
   }));
 
   return server;

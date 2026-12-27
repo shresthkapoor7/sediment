@@ -40,6 +40,7 @@ Each message goes to Claude with the live canvas: its papers and their clusters 
 | `update_canvas_details` | Name and describe the canvas |
 | `read_timeline_notes`, `create_timeline_notes`, `update_timeline_notes` | Read and change notes |
 | `read_timeline_node_colors`, `update_timeline_node_colors` | Read and set paper colours |
+| `create_canvas_artifact`, `update_canvas_artifact`, `read_canvas_artifact` | Make, change and read artifacts |
 | `retrieve_graph_context` | Pull the relevant part of the canvas for a question |
 | `web_search` | Anthropic's hosted web search |
 
@@ -47,7 +48,14 @@ Rules the server enforces, not just the prompt:
 
 - Every paper the agent adds is looked up in OpenAlex first, so nothing invented reaches the canvas.
 - After a canvas's first message, renaming or describing it needs the researcher's words asking for it.
+- Making or changing an artifact needs the researcher's words asking for it, and every artifact must list its sources (canvas papers or http(s) links).
 - Changes stream to the browser as the agent works, and replies that arrive after the user switched canvas are ignored.
+
+### Artifacts
+
+An artifact is a note holding a small HTML page the agent wrote: a chart, timeline, table or diagram. It is at most 30,000 characters, and a canvas holds at most 12. The agent sees artifacts by title and reads one's HTML only when it needs to, and its own HTML is not sent back to it after it makes one, so the page is paid for once. The same tools are on the MCP server (`add_artifact`, `get_artifact`, `update_artifact`).
+
+The HTML is never run on a server: the backend only checks and stores it. The browser shows it in an iframe with `sandbox` and no `allow-same-origin`, so it gets an opaque origin and cannot reach the app's cookies, storage, session or page, open windows, submit forms or navigate the tab. A Content-Security-Policy placed first in the frame blocks all network requests. On the canvas scripts are off as well, and they only run once the researcher opens the artifact. A frame that tries to load another page is taken down. See `frontend/src/lib/artifact.ts`.
 
 A canvas can have several chats. Each is stored with its messages; a rolling summary keeps long chats short.
 

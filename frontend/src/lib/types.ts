@@ -37,7 +37,22 @@ export interface TimelineNodeColorChange {
 }
 
 export type TimelineNoteRelation = "about" | "question" | "insight" | "todo" | "contradiction";
-export type TimelineNoteKind = "field_note" | "question" | "insight" | "todo" | "contradiction" | "special_note";
+export type TimelineNoteKind = "field_note" | "question" | "insight" | "todo" | "contradiction" | "special_note" | "artifact";
+
+/** Where an artifact's content comes from: a paper on the canvas, a link, or both. */
+export interface ArtifactSource {
+  label: string;
+  paperId?: string;
+  url?: string;
+}
+
+/** A small HTML page the agent made (a chart, table, diagram), shown in a sandboxed frame inside a note. */
+export interface CanvasArtifact {
+  title: string;
+  description?: string;
+  html: string;
+  sources: ArtifactSource[];
+}
 
 export type SpecialNoteFileType = "pdf" | "image" | "spreadsheet";
 
@@ -68,6 +83,7 @@ export interface TimelineNote {
   fixedHeight?: boolean;
   color?: "paper" | "amber" | "blue" | "green" | "rose";
   specialNote?: SpecialNoteFile;
+  artifact?: CanvasArtifact;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -78,7 +94,7 @@ export interface TimelineNoteEdge {
   relation?: TimelineNoteRelation;
 }
 
-export type TimelineNoteSummary = Pick<TimelineNote, "id" | "text" | "kind" | "color">;
+export type TimelineNoteSummary = Pick<TimelineNote, "id" | "text" | "kind" | "color" | "artifact">;
 
 export interface TimelineNoteConnection {
   noteId: string;
@@ -100,7 +116,7 @@ export interface TimelineNoteChange {
   createdNotes: TimelineNoteSummary[];
   updatedNotes: Array<{
     noteId: string;
-    patch: Partial<Pick<TimelineNote, "text" | "kind" | "color">>;
+    patch: Partial<Pick<TimelineNote, "text" | "kind" | "color" | "artifact">>;
   }>;
   deletedNoteIds: string[];
   connections: TimelineNoteConnection[];

@@ -74,5 +74,6 @@ export function noteColorStyle(color: TimelineNote["color"] = "paper") {
 
 export function noteKindLabel(kind: TimelineNote["kind"] = "field_note") {
   if (kind === "special_note") return "SPECIAL NOTE";
+  if (kind === "artifact") return "ARTIFACT";
   return NOTE_KIND_OPTIONS.find((option) => option.key === kind)?.shortLabel ?? NOTE_KIND_OPTIONS[0].shortLabel;
 }

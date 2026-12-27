@@ -187,16 +187,41 @@ class TimelineNoteContext(StrictRequestModel):
     connections: list[TimelineNoteConnectionSnapshot] = Field(default_factory=list, max_length=MAX_TIMELINE_NOTE_CONNECTIONS)
 
 
+class ArtifactSourceModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=200)
+    paperId: Optional[str] = Field(default=None, max_length=MAX_OPENALEX_ID_LENGTH)
+    url: Optional[str] = Field(default=None, max_length=500)
+
+
+class CanvasArtifactModel(BaseModel):
+    """An artifact's content as it is returned to the browser; the checks are in `services/artifacts.py`."""
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=400)
+    html: str = Field(min_length=1, max_length=30_000)
+    sources: list[ArtifactSourceModel] = Field(default_factory=list, max_length=12)
+
+
+class CreatedNote(TimelineNoteSnapshot):
+    """A note the agent made: an ordinary note, or an artifact carrying its page."""
+    kind: Literal["field_note", "question", "insight", "todo", "contradiction", "artifact"] = "field_note"
+    artifact: Optional[CanvasArtifactModel] = None
+
+
 class TimelineNotePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: Optional[str] = Field(default=None, min_length=1, max_length=MAX_NOTE_TEXT_LENGTH)
     kind: Optional[Literal["field_note", "question", "insight", "todo", "contradiction"]] = None
     color: Optional[Literal["paper", "amber", "blue", "green", "rose"]] = None
+    artifact: Optional[CanvasArtifactModel] = None
 
     @model_validator(mode="after")
     def validate_not_empty(self):
-        if self.text is None and self.kind is None and self.color is None:
+        if self.text is None and self.kind is None and self.color is None and self.artifact is None:
             raise ValueError("note patch must change at least one field")
         return self
 
@@ -223,7 +248,7 @@ class TimelineNoteSkip(BaseModel):
 
 
 class TimelineNoteChange(BaseModel):
-    createdNotes: list[TimelineNoteSnapshot] = Field(default_factory=list, max_length=5)
+    createdNotes: list[CreatedNote] = Field(default_factory=list, max_length=5)
     updatedNotes: list[TimelineNoteUpdate] = Field(default_factory=list, max_length=10)
     deletedNoteIds: list[str] = Field(default_factory=list, max_length=10)
     connections: list[TimelineNoteConnectionSnapshot] = Field(default_factory=list, max_length=15)
@@ -254,6 +279,13 @@ class CanvasEdgeSnapshot(StrictRequestModel):
     childPaperId: str = Field(min_length=1, max_length=MAX_OPENALEX_ID_LENGTH)
 
 
+class ArtifactSnapshot(StrictRequestModel):
+    """An artifact on the canvas as the agent is told about it: never its HTML, which it reads on request."""
+    id: str = Field(min_length=1, max_length=MAX_NOTE_ID_LENGTH)
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=600)
+
+
 class GlobalChatRequest(StrictRequestModel):
     graphId: Optional[str] = Field(default=None, max_length=MAX_GRAPH_ID_LENGTH)
     userId: Optional[str] = Field(default=None, max_length=MAX_USER_ID_LENGTH)
@@ -268,6 +300,7 @@ class GlobalChatRequest(StrictRequestModel):
     noteContext: Optional[TimelineNoteContext] = None
     nodeColorContext: Optional[list[TimelineNodeColorSnapshot]] = Field(default=None, max_length=MAX_TIMELINE_PAPERS)
     canvas: Optional[CanvasDetailsSnapshot] = None
+    artifactContext: Optional[list[ArtifactSnapshot]] = Field(default=None, max_length=50)
 
     @model_validator(mode="after")
     def validate_persistence_context(self):

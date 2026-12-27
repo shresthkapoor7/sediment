@@ -12,6 +12,8 @@ import { createChat, deleteChat, listChats, openChatSession, streamChatAboutTime
 import { ChatTabs, chatPanelId, chatTabId, type ChatTabItem } from "./ChatTabs";
 import { DETAIL_PANEL_DEFAULT_WIDTH, DETAIL_PANEL_MAX_WIDTH, DETAIL_PANEL_MIN_WIDTH, DETAIL_PANEL_WIDTH_KEY } from "@/lib/detail-panel";
 import { isSpecialNote } from "@/lib/note-style";
+import { isArtifactNote } from "@/lib/artifact";
+import { ChatCite, quoteForMessage, splitLeadingQuote } from "./ChatCite";
 import {
   CanvasDetails,
   CanvasDetailsChange,
@@ -317,6 +319,17 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
     element.style.overflowY = element.scrollHeight > 128 ? "auto" : "hidden";
     setInputHeight(nextHeight);
   }, []);
+  // A quote of the selected text goes at the start of the message being written.
+  const citeSelection = useCallback((text: string) => {
+    setInput((current) => `${quoteForMessage(text)}\n\n${current.replace(/^\s+/, "")}`);
+    window.setTimeout(() => {
+      const element = inputRef.current;
+      if (!element) return;
+      element.focus({ preventScroll: true });
+      element.setSelectionRange(element.value.length, element.value.length);
+      resizeInput(element);
+    }, 0);
+  }, [resizeInput]);
 
   useEffect(() => {
     resizeInput();
@@ -468,7 +481,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
     ...(n.group ? { group: n.group.slice(0, 48) } : {}),
   }));
   const noteCount = Object.values(data.notes ?? {}).filter(
-    (note) => note.id && note.text.trim() && !isSpecialNote(note),
+    (note) => note.id && note.text.trim() && !isSpecialNote(note) && !isArtifactNote(note),
   ).length;
   const mentionOptions = papers
     .filter((paper) => !mentionedPaperIds.includes(paper.openalexId))
@@ -491,7 +504,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
 
   const buildNoteContext = useCallback((): TimelineNoteContext => {
     const agentNotes = Object.values(data.notes ?? {})
-      .filter((note) => note.id && note.text.trim() && !isSpecialNote(note));
+      .filter((note) => note.id && note.text.trim() && !isSpecialNote(note) && !isArtifactNote(note));
     const agentNoteIds = new Set(agentNotes.map((note) => note.id));
     return {
       notes: agentNotes
@@ -510,6 +523,14 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
       .filter((connection): connection is { noteId: string; paperId: string; relation: TimelineNoteRelation } => Boolean(connection)),
     };
   }, [data]);
+  // Artifacts are listed by title only; the agent reads one's HTML when it needs it.
+  const buildArtifactContext = useCallback(() => (
+    Object.values(data.notes ?? {}).flatMap((note) => (
+      note.artifact
+        ? [{ id: note.id, title: note.artifact.title.slice(0, 200), description: (note.artifact.description ?? "").slice(0, 600) }]
+        : []
+    )).slice(0, 50)
+  ), [data.notes]);
   const buildNodeColorContext = useCallback((): TimelineNodeColorChange[] => (
     Object.values(data.nodes).flatMap((node) => (
       node.annotation?.borderColor
@@ -744,6 +765,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
         nodeColorContext,
         buildEdges(),
         canvasDetails,
+        buildArtifactContext(),
       );
       if (res) {
         applyReturnedLineageChanges(res.lineageChanges);
@@ -923,6 +945,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                     { label: "Group into clusters", hint: "Sort the board into named clusters, or move papers between them.", onPick: () => startTemplatedCommand("Group the papers on this canvas into clusters") },
                     { label: "Mention a paper", hint: "Type @ to point the agent at a specific paper.", onPick: startPaperMention },
                     { label: "Notes", hint: "Read, write, edit or connect notes on the canvas.", onPick: startNoteEdit },
+                    { label: "Make an artifact", hint: "A chart, timeline, table or diagram of the canvas, with its sources.", onPick: () => startTemplatedCommand("Make an artifact that shows ") },
                     { label: "Colours", hint: "Ask about coloured papers, or colour them.", onPick: () => startTemplatedCommand("How do the papers coloured ") },
                     { label: "Name and describe the canvas", hint: "Give this canvas a name and a short description.", onPick: () => startTemplatedCommand("Name and describe this canvas") },
                   ]}
@@ -975,6 +998,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                 </div>
               )}
 
+              <ChatCite container={messagesEl} onCite={citeSelection} />
               {messages.map((msg) => (
                 <div id={`${panelId}-message-${msg.id}`} key={msg.id} style={{ display: "flex", flexDirection: "column", gap: "0.25rem", alignItems: msg.role === "user" ? "flex-end" : "flex-start" }}>
                   <div style={{
@@ -988,9 +1012,11 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                     fontFamily: "var(--font-sans), sans-serif",
                   }}>
                     {msg.role === "assistant" ? (
-                      <MarkdownContent>{msg.text}</MarkdownContent>
+                      <div data-cite="">
+                        <MarkdownContent>{msg.text}</MarkdownContent>
+                      </div>
                     ) : (
-                      <span>{renderUserMessage(msg.text, msg.mentionedPaperIds, papers)}</span>
+                      <UserMessage text={msg.text} mentionedPaperIds={msg.mentionedPaperIds} papers={papers} />
                     )}
                   </div>
 
@@ -1255,6 +1281,22 @@ function restoredGlobalMetadata(toolUses: Record<string, unknown>[]): {
   return { highlightedPaperIds: highlighted, mentionedPaperIds: mentioned };
 }
 
+/** A sent message; a quote it starts with (from Cite) is shown set apart above the rest. */
+function UserMessage({ text, mentionedPaperIds, papers }: {
+  text: string;
+  mentionedPaperIds: string[] | undefined;
+  papers: { openalexId: string; title: string }[];
+}) {
+  const quoted = splitLeadingQuote(text);
+  if (!quoted) return <span>{renderUserMessage(text, mentionedPaperIds, papers)}</span>;
+  return (
+    <>
+      <span className="chat-quote">{quoted.quote}</span>
+      {quoted.rest && <span>{renderUserMessage(quoted.rest, mentionedPaperIds, papers)}</span>}
+    </>
+  );
+}
+
 function renderUserMessage(
   text: string,
   mentionedPaperIds: string[] | undefined,
@@ -1357,6 +1399,15 @@ function globalToolLabel(name: string, status?: string, result?: Record<string, 
     const count = typeof result?.updatedNoteCount === "number" ? result.updatedNoteCount : null;
     return count === null ? "Updating canvas notes" : `Updated ${count} canvas note${count === 1 ? "" : "s"}`;
   }
+  if (name === "create_canvas_artifact") {
+    if (status === "started") return "Making an artifact";
+    return status === "completed" ? "Added an artifact" : "Artifact not made";
+  }
+  if (name === "update_canvas_artifact") {
+    if (status === "started") return "Updating the artifact";
+    return status === "completed" ? "Updated the artifact" : "Artifact not changed";
+  }
+  if (name === "read_canvas_artifact") return status === "started" ? "Reading the artifact" : "Read the artifact";
   if (name === "check_paper_access") return status === "started" ? "Checking paper access" : "Checked paper access";
   if (name === "retrieve_paper_content") {
     if (status === "needs_confirmation") return "Complete paper access needs confirmation";

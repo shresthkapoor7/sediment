@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { CanvasAuthor, SpecialNoteFile, TimelineNote } from "@/lib/types";
 import { NOTE_COLOR_OPTIONS, NOTE_KIND_OPTIONS, SPECIAL_NOTE_MIN_HEIGHT, TIMELINE_NOTE_DEFAULT_WIDTH, TIMELINE_NOTE_MAX_HEIGHT, TIMELINE_NOTE_MIN_HEIGHT, TIMELINE_NOTE_RESIZE_MIN_HEIGHT, isSpecialNote, noteColorStyle, noteKindLabel } from "@/lib/note-style";
+import { ARTIFACT_DEFAULT_WIDTH, ARTIFACT_MIN_HEIGHT, isArtifactNote } from "@/lib/artifact";
+import { ArtifactFrame } from "./ArtifactFrame";
 import { AuthorMarks, hasAuthorMarks } from "./AuthorMarks";
 import { MarkdownContent } from "./MarkdownContent";
 import bar from "./TimelineNode.module.css";
@@ -35,6 +37,7 @@ interface TimelineNoteCardProps {
   onToggleActiveConnection?: (noteId: string) => void;
   onDelete?: (noteId: string) => void;
   onOpenSpecialNote?: (note: TimelineNote) => void;
+  onOpenArtifact?: (note: TimelineNote) => void;
   specialNotePreviewUrl?: string;
   /** The uploaded file no longer exists. */
   specialNoteFileMissing?: boolean;
@@ -60,16 +63,20 @@ export function TimelineNoteCard({
   onToggleActiveConnection,
   onDelete,
   onOpenSpecialNote,
+  onOpenArtifact,
   specialNotePreviewUrl,
   specialNoteFileMissing,
   isSpecialNoteDeleting = false,
 }: TimelineNoteCardProps) {
-  const specialNote = isSpecialNote(note);
-  const width = note.width ?? TIMELINE_NOTE_DEFAULT_WIDTH;
-  const height = note.height ?? (specialNote ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT);
+  const artifactNote = isArtifactNote(note);
+  // Files and artifacts keep the size they were given; only text notes grow with their text.
+  const specialNote = isSpecialNote(note) || artifactNote;
+  const fixedMinHeight = artifactNote ? ARTIFACT_MIN_HEIGHT : SPECIAL_NOTE_MIN_HEIGHT;
+  const width = note.width ?? (artifactNote ? ARTIFACT_DEFAULT_WIDTH : TIMELINE_NOTE_DEFAULT_WIDTH);
+  const height = note.height ?? (specialNote ? fixedMinHeight : TIMELINE_NOTE_MIN_HEIGHT);
   // Text notes are as tall as their text until their height is dragged; files keep the size they were given.
   const fitsText = !specialNote && !note.fixedHeight;
-  const minHeight = specialNote ? SPECIAL_NOTE_MIN_HEIGHT : note.fixedHeight ? TIMELINE_NOTE_RESIZE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT;
+  const minHeight = specialNote ? fixedMinHeight : note.fixedHeight ? TIMELINE_NOTE_RESIZE_MIN_HEIGHT : TIMELINE_NOTE_MIN_HEIGHT;
   const cardHeight = fitsText ? "auto" : height;
   const colorStyle = noteColorStyle(note.color);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -192,11 +199,11 @@ export function TimelineNoteCard({
       // A mostly sideways drag only changes the width; the height becomes the researcher's once they clearly move it.
       if (Math.abs(event.clientY - start.clientY) > 6) start.heightMoved = true;
       const nextHeight = start.heightMoved
-        ? Math.max(specialNote ? SPECIAL_NOTE_MIN_HEIGHT : TIMELINE_NOTE_RESIZE_MIN_HEIGHT, start.height + (event.clientY - start.clientY) / zoom)
+        ? Math.max(specialNote ? fixedMinHeight : TIMELINE_NOTE_RESIZE_MIN_HEIGHT, start.height + (event.clientY - start.clientY) / zoom)
         : start.height;
       onResize?.(note.id, nextWidth, nextHeight, !specialNote && start.heightMoved);
     },
-    [getZoom, note.id, onResize, readOnly, specialNote],
+    [fixedMinHeight, getZoom, note.id, onResize, readOnly, specialNote],
   );
 
   const finishResize = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
@@ -270,7 +277,7 @@ export function TimelineNoteCard({
               color: colorStyle.accent,
             }}
           >
-            {noteKindLabel(specialNote ? "special_note" : note.kind)}
+            {noteKindLabel(artifactNote ? "artifact" : specialNote ? "special_note" : note.kind)}
           </span>
 
           <span
@@ -287,7 +294,9 @@ export function TimelineNoteCard({
           </span>
         </div>
 
-        {specialNote && note.specialNote ? (
+        {artifactNote ? (
+          <ArtifactCard note={note} onOpen={() => onOpenArtifact?.(note)} />
+        ) : specialNote && note.specialNote ? (
           <SpecialNotePreview
             file={note.specialNote}
             previewUrl={specialNotePreviewUrl}
@@ -417,8 +426,8 @@ export function TimelineNoteCard({
               className={bar.danger}
               onClick={() => onDelete?.(note.id)}
               disabled={isSpecialNoteDeleting}
-              aria-label={specialNote ? "Delete file" : "Delete note"}
-              title={isSpecialNoteDeleting ? "Deleting…" : specialNote ? "Delete file" : "Delete note"}
+              aria-label={artifactNote ? "Delete artifact" : specialNote ? "Delete file" : "Delete note"}
+              title={isSpecialNoteDeleting ? "Deleting…" : artifactNote ? "Delete artifact" : specialNote ? "Delete file" : "Delete note"}
             >
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5" /></svg>
             </button>
@@ -635,5 +644,36 @@ function SpreadsheetGlyph({ color }: { color: string }) {
       <path d="M2 15h54M17 15v35M35 15v35M2 32h54" stroke={color} strokeWidth="1.35" />
       <path d="M8 8h7" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** An artifact on the canvas: a still picture of it, with a button that opens it running. */
+function ArtifactCard({ note, onOpen }: { note: TimelineNote; onOpen: () => void }) {
+  const artifact = note.artifact;
+  if (!artifact) {
+    return <p className={styles.artifactMissing}>This artifact could not be read.</p>;
+  }
+  const sourceCount = artifact.sources.length;
+  return (
+    <div className={styles.artifact}>
+      <p className={styles.artifactTitle}>{artifact.title}</p>
+      {/* Pointer events pass through to the note, so the card drags like any other. */}
+      <div className={styles.artifactPreview}>
+        <ArtifactFrame html={artifact.html} title={artifact.title} style={{ height: "100%", pointerEvents: "none" }} />
+      </div>
+      <div className={styles.artifactFoot}>
+        <span>{sourceCount} source{sourceCount === 1 ? "" : "s"}</span>
+        <button
+          type="button"
+          data-note-control="true"
+          className={styles.artifactOpen}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={onOpen}
+        >
+          Open
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h7v7M13 3 6.5 9.5M11 13H3V5" /></svg>
+        </button>
+      </div>
+    </div>
   );
 }
