@@ -86,36 +86,6 @@ export interface TimelineNoteConnection {
   relation?: TimelineNoteRelation;
 }
 
-export interface TraceSummary {
-  traceMode: "standard" | "deep";
-  rationale: string;
-  steps: string[];
-}
-
-export interface TraceSourcePaper {
-  openalexId: string;
-  title: string;
-  year?: number | null;
-  authors: string[];
-}
-
-export interface TraceSearchEvidence {
-  query: string;
-  papers: TraceSourcePaper[];
-}
-
-export interface TraceReferenceEvidence {
-  paperId: string;
-  paperTitle: string;
-  kind: "references" | "related";
-  papers: TraceSourcePaper[];
-}
-
-export interface TraceEvidence {
-  searches: TraceSearchEvidence[];
-  referenceLookups: TraceReferenceEvidence[];
-}
-
 export interface TimelineNoteDisconnection {
   noteId: string;
   paperId: string;
@@ -369,8 +339,6 @@ export interface TimelineData {
   layoutVersion?: number;
   /** How far everything has been slid in all to keep the board clear of its origin. Tells sliding from moving. */
   boardShift?: { x: number; y: number };
-  traceSummary?: TraceSummary;
-  traceEvidence?: TraceEvidence;
 }
 
 export interface PaperAccessResponse {

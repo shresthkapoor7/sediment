@@ -22,7 +22,6 @@ import {
   TimelineNoteChange,
   TimelineNoteContext,
   TimelineNoteRelation,
-  TraceEvidence,
 } from "@/lib/types";
 
 interface ToolEvent {
@@ -40,7 +39,6 @@ interface Message {
   toolEvents?: ToolEvent[];
   statusEvents?: string[];
   citations?: Record<string, unknown>[];
-  traceEvidence?: TraceEvidence;
   pending?: boolean;
 }
 
@@ -67,102 +65,6 @@ interface GlobalChatPanelProps {
 }
 
 
-function traceSummaryMessage(summary: NonNullable<TimelineData["traceSummary"]>): string {
-  const steps = summary.steps
-    .filter(Boolean)
-    .slice(0, 3)
-    .map((step) => `- ${step}`)
-    .join("\n");
-  return `${summary.rationale}${steps ? `\n\n${steps}` : ""}`;
-}
-
-function openAlexUrl(openalexId: string): string {
-  const workId = openalexId.split("/").filter(Boolean).at(-1) ?? openalexId;
-  return `https://openalex.org/${encodeURIComponent(workId)}`;
-}
-
-function TraceEvidencePanel({ evidence }: { evidence: TraceEvidence }) {
-  const [collapsed, setCollapsed] = useState(true);
-  const events = [
-    ...evidence.searches.map((search, index) => ({
-      key: `search:${index}:${search.query}`,
-      label: `Searched OpenAlex for “${search.query}”`,
-      papers: search.papers,
-    })),
-    ...evidence.referenceLookups.map((lookup, index) => ({
-      key: `${lookup.kind}:${index}:${lookup.paperId}`,
-      label: lookup.kind === "related"
-        ? `Found related earlier work for “${lookup.paperTitle}”`
-        : `Read references from “${lookup.paperTitle}”`,
-      papers: lookup.papers,
-    })),
-  ];
-  if (!events.length) return null;
-
-  return (
-    <section style={{ marginTop: "0.75rem", paddingTop: "0.625rem", borderTop: "0.0625rem solid var(--border)" }}>
-      <button
-        type="button"
-        onClick={() => setCollapsed((value) => !value)}
-        aria-expanded={!collapsed}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.4375rem",
-          width: "100%",
-          marginBottom: collapsed ? 0 : "0.25rem",
-          padding: "0.125rem 0",
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          color: "var(--text-tertiary)",
-          fontSize: "0.625rem",
-          fontWeight: 700,
-          fontFamily: "var(--font-mono), monospace",
-          letterSpacing: "0.06em",
-          textTransform: "uppercase",
-          userSelect: "none",
-        }}
-      >
-        <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: collapsed ? "rotate(-90deg)" : "none", transition: "transform 0.15s ease", flexShrink: 0 }}>
-          <path d="M2.5 4.5l3.5 3 3.5-3" />
-        </svg>
-        <span>Research trail · {events.length} OpenAlex {events.length === 1 ? "step" : "steps"}</span>
-      </button>
-      {!collapsed && (
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {events.map((event) => (
-          <details key={event.key} style={{ padding: "0.1875rem 0" }}>
-            <summary className="chat-trace-summary" style={{ padding: "0.25rem 0", color: "var(--text-secondary)", fontSize: "0.6875rem", lineHeight: 1.4, cursor: "pointer" }}>
-              {event.label} · {event.papers.length} {event.papers.length === 1 ? "paper" : "papers"}
-            </summary>
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.125rem", margin: "0.125rem 0 0.5rem 1rem" }}>
-              {event.papers.map((paper) => (
-                <a
-                  key={paper.openalexId}
-                  href={openAlexUrl(paper.openalexId)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ display: "flex", flexDirection: "column", gap: "0.0625rem", padding: "0.25rem 0", color: "inherit", textDecoration: "none" }}
-                >
-                  <span style={{ color: "var(--text-primary)", fontSize: "0.6875rem", fontWeight: 600, lineHeight: 1.35 }}>{paper.title}</span>
-                  <span style={{ color: "var(--text-tertiary)", fontSize: "0.59375rem", fontFamily: "var(--font-mono), monospace" }}>
-                    {[paper.year, ...paper.authors].filter(Boolean).join(" · ") || paper.openalexId}
-                  </span>
-                </a>
-              ))}
-              {event.papers.length === 0 && (
-                <span style={{ padding: "0.25rem 0", color: "var(--text-tertiary)", fontSize: "0.625rem" }}>No eligible papers returned.</span>
-              )}
-            </div>
-          </details>
-        ))}
-      </div>
-      )}
-    </section>
-  );
-}
-
 function mergeMessagesById(current: Message[], restored: Message[]): Message[] {
   const messageIds = new Set(current.map((message) => String(message.id)));
   const missing = restored.filter((message) => {
@@ -177,21 +79,10 @@ function mergeMessagesById(current: Message[], restored: Message[]): Message[] {
 // Cap retained chat history so long sessions don't grow the heap without bound.
 // Sessions restore from the server, so trimming client memory is lossless.
 const MAX_RETAINED_MESSAGES = 100;
-const TRACE_EVIDENCE_RETAIN = 6;
-
 function capMessages(messages: Message[]): Message[] {
-  const capped = messages.length > MAX_RETAINED_MESSAGES
+  return messages.length > MAX_RETAINED_MESSAGES
     ? messages.slice(messages.length - MAX_RETAINED_MESSAGES)
     : messages;
-  // Drop the heavy traceEvidence (full OpenAlex paper arrays) from all but the
-  // most recent messages; older ones keep their identity when already stripped.
-  const dropBefore = capped.length - TRACE_EVIDENCE_RETAIN;
-  if (dropBefore <= 0) return capped;
-  return capped.map((message, index) => (
-    index < dropBefore && message.traceEvidence
-      ? { ...message, traceEvidence: undefined }
-      : message
-  ));
 }
 
 const LOCAL_SESSION_KEY = "local";
@@ -349,29 +240,6 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
         closingChatRef.current = false;
       });
   }, [graphId, tabs.length, userId]);
-
-  const traceSummaryKey = data.traceSummary
-    ? `${data.traceSummary.traceMode}:${data.traceSummary.rationale}:${data.traceSummary.steps.join("|")}:${JSON.stringify(data.traceEvidence ?? {})}`
-    : "";
-
-  useEffect(() => {
-    if (!data.traceSummary || !traceSummaryKey) return;
-    // The trace write-up belongs to the canvas's first chat.
-    const firstKey = graphId ? tabs[0]?.id : LOCAL_SESSION_KEY;
-    if (!firstKey) return;
-    const id = `trace-summary:${traceSummaryKey}`;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Add the derived trace summary when its source changes.
-    setSessionMessages(firstKey, (current) => (
-      current.some((message) => message.id === id)
-        ? current
-        : [{
-          id,
-          role: "assistant",
-          text: traceSummaryMessage(data.traceSummary!),
-          traceEvidence: data.traceEvidence,
-        }, ...current]
-    ));
-  }, [data.traceSummary, graphId, setSessionMessages, tabs, traceSummaryKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     onMentionedPaperIdsChange?.(inputFocused ? mentionedPaperIds : []);
@@ -1120,10 +988,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                     fontFamily: "var(--font-sans), sans-serif",
                   }}>
                     {msg.role === "assistant" ? (
-                      <>
-                        <MarkdownContent>{msg.text}</MarkdownContent>
-                        {msg.traceEvidence && <TraceEvidencePanel evidence={msg.traceEvidence} />}
-                      </>
+                      <MarkdownContent>{msg.text}</MarkdownContent>
                     ) : (
                       <span>{renderUserMessage(msg.text, msg.mentionedPaperIds, papers)}</span>
                     )}
