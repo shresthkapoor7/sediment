@@ -35,27 +35,6 @@ class StrictRequestModel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
-class TraversalSettings(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    depth: Optional[int] = None
-    breadth: Optional[int] = None
-    referenceLimit: Optional[int] = None
-    topN: Optional[int] = None
-
-
-class SearchRequest(StrictRequestModel):
-    query: str = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
-    seedOpenalexId: Optional[str] = Field(default=None, max_length=MAX_OPENALEX_ID_LENGTH)
-    settings: Optional[TraversalSettings] = None
-    traceMode: Literal["standard", "deep"] = "standard"
-
-
-class ExpandRequest(StrictRequestModel):
-    paperId: str = Field(min_length=1, max_length=MAX_OPENALEX_ID_LENGTH)
-    conceptContext: str = Field(min_length=1, max_length=MAX_CONCEPT_CONTEXT_LENGTH)
-    settings: Optional[TraversalSettings] = None
-
-
 class ChatRequest(StrictRequestModel):
     graphId: Optional[str] = Field(default=None, max_length=MAX_GRAPH_ID_LENGTH)
     userId: Optional[str] = Field(default=None, max_length=MAX_USER_ID_LENGTH)
@@ -92,27 +71,6 @@ class GraphPaper(BaseModel):
     type: Optional[str] = None
     citedByCount: int = 0
     referencesCount: int = 0
-
-
-class GraphEdge(BaseModel):
-    parentOpenalexId: str
-    childOpenalexId: str
-    relation: Literal["influenced", "inferred"] = "influenced"
-
-
-class SeedCandidate(BaseModel):
-    openalexId: str
-    title: str
-    year: Optional[int] = None
-    reason: Optional[str] = None
-
-
-class SearchMeta(BaseModel):
-    query: str
-    mode: Literal["resolved", "resolved_inferred", "needs_disambiguation", "no_results"] = "resolved"
-    confidence: Optional[Literal["high", "medium", "low"]] = None
-    cacheHit: bool = False
-    traceMode: Literal["standard", "deep"] = "standard"
 
 
 class ChatSuggestion(BaseModel):
@@ -222,52 +180,6 @@ class TimelineNoteConnectionSnapshot(StrictRequestModel):
     noteId: str = Field(min_length=1, max_length=MAX_NOTE_ID_LENGTH)
     paperId: str = Field(min_length=1, max_length=MAX_OPENALEX_ID_LENGTH)
     relation: Literal["about", "question", "insight", "todo", "contradiction"] = "about"
-
-
-class TraceNote(TimelineNoteSnapshot):
-    connections: list[TimelineNoteConnectionSnapshot] = Field(default_factory=list, max_length=5)
-
-
-class TraceSummary(BaseModel):
-    traceMode: Literal["standard", "deep"]
-    rationale: str = Field(min_length=1, max_length=2_000)
-    steps: list[str] = Field(default_factory=list, max_length=8)
-
-
-class TraceSourcePaper(BaseModel):
-    openalexId: str = Field(min_length=1, max_length=MAX_OPENALEX_ID_LENGTH)
-    title: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
-    year: Optional[int] = None
-    authors: list[str] = Field(default_factory=list, max_length=3)
-
-
-class TraceSearchEvidence(BaseModel):
-    query: str = Field(min_length=1, max_length=MAX_QUERY_LENGTH)
-    papers: list[TraceSourcePaper] = Field(default_factory=list, max_length=10)
-
-
-class TraceReferenceEvidence(BaseModel):
-    paperId: str = Field(min_length=1, max_length=MAX_OPENALEX_ID_LENGTH)
-    paperTitle: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
-    kind: Literal["references", "related"] = "references"
-    papers: list[TraceSourcePaper] = Field(default_factory=list, max_length=12)
-
-
-class TraceEvidence(BaseModel):
-    searches: list[TraceSearchEvidence] = Field(default_factory=list, max_length=8)
-    referenceLookups: list[TraceReferenceEvidence] = Field(default_factory=list, max_length=8)
-
-
-class LineageGraphResponse(BaseModel):
-    seedPaperId: Optional[str] = None
-    papers: list[GraphPaper] = Field(default_factory=list)
-    edges: list[GraphEdge] = Field(default_factory=list)
-    rootIds: list[str] = Field(default_factory=list)
-    meta: SearchMeta
-    disambiguation: Optional[list[SeedCandidate]] = None
-    traceNotes: list[TraceNote] = Field(default_factory=list, max_length=5)
-    traceSummary: Optional[TraceSummary] = None
-    traceEvidence: Optional[TraceEvidence] = None
 
 
 class TimelineNoteContext(StrictRequestModel):

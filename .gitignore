@@ -69,8 +69,6 @@ logs/
 *.pem
 .mcp.json
 
-# Optional isolated Ragas evaluation environment
-.venv-ragas/
 
 # Local search-agent implementation plan
 /search-agent.md

@@ -95,11 +95,6 @@ Limits are set in `backend/app/config.py`: `daily_usage_limit_usd` (spend per an
 
 ## Evaluations
 
-The model evaluations in `backend/evaluation` were written for the earlier lineage-tracing mode and are kept for reference. Paid suites are skipped unless explicitly enabled.
-
-| Suite | Enable with |
+| Suite | Needs |
 |---|---|
-| [Canonical API evals](../backend/evaluation/e2e/README.md) | `RUN_E2E_EVALS=1` |
-| [Custom-judge evals](../backend/evaluation/README.md) | `RUN_LLM_EVALS=1` |
-| [Mathematics evals](../backend/evaluation/ragas_math/README.md) | `RUN_RAGAS_EVALS=1` |
-| [Retrieval evaluation](../backend/scripts/evaluate_retrieval.py) | Needs indexed papers, Supabase and Voyage |
+| [Retrieval evaluation](../backend/scripts/evaluate_retrieval.py) | Indexed papers, Supabase and Voyage. Example cases: `backend/scripts/retrieval_cases.example.json` |
