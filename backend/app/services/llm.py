@@ -502,7 +502,8 @@ GLOBAL_AGENT_TOOLS = [
 
 ARTIFACT_HTML_GUIDE = (
     "html is the body of a small self-contained page: inline <style> and <script> are fine, but there is no network, "
-    "so no CDNs, fetch, external images or fonts; draw charts with inline SVG or <canvas>. It is shown inside a note "
+    "so no CDNs, fetch, external images or fonts. On the canvas it is shown with scripts off, so draw the content itself "
+    "in plain HTML and inline SVG, and use script only for extra interaction once it is opened. It is shown inside a note "
     "in the app's theme: leave the page background alone, and use the CSS variables --text, --muted, --border, "
     "--surface, --accent, --chart-1 to --chart-6, --radius, --font-sans and --font-mono instead of fixed colours, so "
     "it works in light and dark mode. Keep it calm and plain, like the rest of Sediment: one idea per artifact, small "

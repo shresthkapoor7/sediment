@@ -215,7 +215,8 @@ export function createSedimentMcpServer(token: string): McpServer {
   }));
 
   const ARTIFACT_HTML = "The body of a small self-contained page (inline <style>/<script> allowed). It runs sandboxed with "
-    + "no network, so no CDNs, fetch, external images or fonts: draw charts with inline SVG. Leave the background alone and "
+    + "no network, so no CDNs, fetch, external images or fonts. On the canvas it is shown with scripts off, so draw the content "
+    + "in plain HTML and inline SVG and keep scripts for interaction. Leave the background alone and "
     + "use the CSS variables --text, --muted, --border, --surface, --accent, --chart-1 to --chart-6, --radius, --font-sans "
     + `and --font-mono so it fits the app in light and dark mode. At most ${MAX_ARTIFACT_HTML_CHARS} characters.`;
   const artifactSources = z.array(z.object({
