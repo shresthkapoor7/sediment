@@ -13,6 +13,7 @@ import { ChatTabs, chatPanelId, chatTabId, type ChatTabItem } from "./ChatTabs";
 import { DETAIL_PANEL_DEFAULT_WIDTH, DETAIL_PANEL_MAX_WIDTH, DETAIL_PANEL_MIN_WIDTH, DETAIL_PANEL_WIDTH_KEY } from "@/lib/detail-panel";
 import { isSpecialNote } from "@/lib/note-style";
 import { isArtifactNote } from "@/lib/artifact";
+import { ChatCite, quoteForMessage, splitLeadingQuote } from "./ChatCite";
 import {
   CanvasDetails,
   CanvasDetailsChange,
@@ -318,6 +319,17 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
     element.style.overflowY = element.scrollHeight > 128 ? "auto" : "hidden";
     setInputHeight(nextHeight);
   }, []);
+  // A quote of the selected text goes at the start of the message being written.
+  const citeSelection = useCallback((text: string) => {
+    setInput((current) => `${quoteForMessage(text)}\n\n${current.replace(/^\s+/, "")}`);
+    window.setTimeout(() => {
+      const element = inputRef.current;
+      if (!element) return;
+      element.focus({ preventScroll: true });
+      element.setSelectionRange(element.value.length, element.value.length);
+      resizeInput(element);
+    }, 0);
+  }, [resizeInput]);
 
   useEffect(() => {
     resizeInput();
@@ -933,6 +945,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                     { label: "Group into clusters", hint: "Sort the board into named clusters, or move papers between them.", onPick: () => startTemplatedCommand("Group the papers on this canvas into clusters") },
                     { label: "Mention a paper", hint: "Type @ to point the agent at a specific paper.", onPick: startPaperMention },
                     { label: "Notes", hint: "Read, write, edit or connect notes on the canvas.", onPick: startNoteEdit },
+                    { label: "Make an artifact", hint: "A chart, timeline, table or diagram of the canvas, with its sources.", onPick: () => startTemplatedCommand("Make an artifact that shows ") },
                     { label: "Colours", hint: "Ask about coloured papers, or colour them.", onPick: () => startTemplatedCommand("How do the papers coloured ") },
                     { label: "Name and describe the canvas", hint: "Give this canvas a name and a short description.", onPick: () => startTemplatedCommand("Name and describe this canvas") },
                   ]}
@@ -985,6 +998,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                 </div>
               )}
 
+              <ChatCite container={messagesEl} onCite={citeSelection} />
               {messages.map((msg) => (
                 <div id={`${panelId}-message-${msg.id}`} key={msg.id} style={{ display: "flex", flexDirection: "column", gap: "0.25rem", alignItems: msg.role === "user" ? "flex-end" : "flex-start" }}>
                   <div style={{
@@ -998,9 +1012,11 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
                     fontFamily: "var(--font-sans), sans-serif",
                   }}>
                     {msg.role === "assistant" ? (
-                      <MarkdownContent>{msg.text}</MarkdownContent>
+                      <div data-cite="">
+                        <MarkdownContent>{msg.text}</MarkdownContent>
+                      </div>
                     ) : (
-                      <span>{renderUserMessage(msg.text, msg.mentionedPaperIds, papers)}</span>
+                      <UserMessage text={msg.text} mentionedPaperIds={msg.mentionedPaperIds} papers={papers} />
                     )}
                   </div>
 
@@ -1263,6 +1279,22 @@ function restoredGlobalMetadata(toolUses: Record<string, unknown>[]): {
     ? userMetadata.mentionedPaperIds.filter((value): value is string => typeof value === "string")
     : [];
   return { highlightedPaperIds: highlighted, mentionedPaperIds: mentioned };
+}
+
+/** A sent message; a quote it starts with (from Cite) is shown set apart above the rest. */
+function UserMessage({ text, mentionedPaperIds, papers }: {
+  text: string;
+  mentionedPaperIds: string[] | undefined;
+  papers: { openalexId: string; title: string }[];
+}) {
+  const quoted = splitLeadingQuote(text);
+  if (!quoted) return <span>{renderUserMessage(text, mentionedPaperIds, papers)}</span>;
+  return (
+    <>
+      <span className="chat-quote">{quoted.quote}</span>
+      {quoted.rest && <span>{renderUserMessage(quoted.rest, mentionedPaperIds, papers)}</span>}
+    </>
+  );
 }
 
 function renderUserMessage(
