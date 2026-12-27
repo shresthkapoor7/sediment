@@ -1,3 +1,4 @@
+import { ARTIFACT_DEFAULT_HEIGHT, ARTIFACT_DEFAULT_WIDTH, cleanArtifact } from "./artifact";
 import { GraphEdge, GraphPaper, LineageChange, NodeBorderColor, TimelineData, TimelineGraphAction, TimelineNode, TimelineNodeColorChange, TimelineNote, TimelineNoteChange } from "./types";
 import { GAP_X, LANE_HEIGHT, MAX_CANVAS_PAPERS, NODE_DIMENSIONS, PADDING_X, PADDING_Y } from "./layout-constants";
 import { estimateTimelineNoteDimensions, layoutTimelineNotes } from "./note-layout";
@@ -549,15 +550,21 @@ function applyTimelineNoteChange(data: TimelineData, change: TimelineNoteChange)
     ) {
       continue;
     }
-    const dimensions = estimateTimelineNoteDimensions(created.text);
+    // An artifact arrives with its page; one that does not pass the checks is not added at all.
+    const artifact = created.kind === "artifact" || created.artifact ? cleanArtifact(created.artifact) : undefined;
+    if (artifact === null) continue;
+    const dimensions = artifact
+      ? { width: ARTIFACT_DEFAULT_WIDTH, height: ARTIFACT_DEFAULT_HEIGHT }
+      : estimateTimelineNoteDimensions(created.text);
     const note: TimelineNote = {
       id: created.id,
       text: created.text,
-      kind: isNoteKind(created.kind) ? created.kind : "field_note",
+      kind: artifact ? "artifact" : isNoteKind(created.kind) ? created.kind : "field_note",
       color: isNoteColor(created.color) ? created.color : "paper",
       x: PADDING_X,
       y: PADDING_Y,
       ...dimensions,
+      ...(artifact ? { artifact } : {}),
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -577,6 +584,10 @@ function applyTimelineNoteChange(data: TimelineData, change: TimelineNoteChange)
     if (typeof patch.text === "string" && patch.text.trim()) safePatch.text = patch.text;
     if (isNoteKind(patch.kind)) safePatch.kind = patch.kind;
     if (isNoteColor(patch.color)) safePatch.color = patch.color;
+    if (patch.artifact !== undefined && next.notes?.[update.noteId]?.artifact) {
+      const artifact = cleanArtifact(patch.artifact);
+      if (artifact) safePatch.artifact = artifact;
+    }
     next = applyNoteUpdate(next, update.noteId, safePatch);
   }
 

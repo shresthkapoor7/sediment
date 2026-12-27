@@ -1883,3 +1883,7 @@ a.landing-brand:hover {
   :is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars,
   :is(.app-header-landing, .credit-meter-bar) .app-header-credit-expanded .app-header-credit-bars > * { animation: none; }
 }
+
+/* A source under an opened artifact. */
+.artifact-source { padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 2px; cursor: pointer; }
+.artifact-source:hover { color: var(--text-primary); text-decoration-color: currentColor; }

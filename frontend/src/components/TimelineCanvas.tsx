@@ -35,6 +35,7 @@ import { ConversationNavigator } from "./ConversationNavigator";
 import { PaperReaderModal } from "./PaperReaderModal";
 import { SpecialNoteUploadDialog } from "./SpecialNoteUploadDialog";
 import { SpecialNoteViewerModal } from "./SpecialNoteViewerModal";
+import { ArtifactViewerModal } from "./ArtifactViewerModal";
 
 interface ChatMessage {
   id: number | string;
@@ -1661,6 +1662,14 @@ export function TimelineCanvas({
     [data.notes, deletingSpecialNoteId, graphId, markSpecialFileMissing, onGraphAction, readOnly, userId],
   );
 
+  const [openArtifactNoteId, setOpenArtifactNoteId] = useState<string | null>(null);
+  const handleOpenArtifact = useCallback((note: TimelineNote) => setOpenArtifactNoteId(note.id), []);
+  const closeArtifact = useCallback(() => setOpenArtifactNoteId(null), []);
+  const artifactPaperTitle = useCallback((paperId: string) => {
+    const wanted = paperId.toUpperCase().replace(/^HTTPS:\/\/OPENALEX\.ORG\//, "");
+    return Object.values(data.nodes).find((node) => node.paper.openalexId.toUpperCase().replace(/^HTTPS:\/\/OPENALEX\.ORG\//, "") === wanted)?.paper.title;
+  }, [data.nodes]);
+
   const handleOpenSpecialNote = useCallback((note: TimelineNote) => {
     const file = note.specialNote;
     if (!file || !graphId || !userId || readOnly || missingSpecialFileIds.has(file.id)) return;
@@ -2229,6 +2238,7 @@ export function TimelineCanvas({
                   onToggleActiveConnection={handleToggleNoteConnection}
                   onDelete={handleDeleteNote}
                   onOpenSpecialNote={handleOpenSpecialNote}
+                  onOpenArtifact={handleOpenArtifact}
                   specialNotePreviewUrl={note.specialNote ? specialNotePreviewUrls[note.specialNote.id]?.url : undefined}
                   specialNoteFileMissing={Boolean(note.specialNote && missingSpecialFileIds.has(note.specialNote.id))}
                   isSpecialNoteDeleting={note.specialNote?.id === deletingSpecialNoteId}
@@ -2876,6 +2886,12 @@ export function TimelineCanvas({
         error={paperReaderError}
         onClose={closePaperReader}
         onAskSediment={readOnly ? undefined : askSedimentAboutSelectedExcerpt}
+      />
+
+      <ArtifactViewerModal
+        artifact={(openArtifactNoteId && data.notes?.[openArtifactNoteId]?.artifact) || null}
+        paperTitle={artifactPaperTitle}
+        onClose={closeArtifact}
       />
 
       <SpecialNoteViewerModal

@@ -500,6 +500,96 @@ GLOBAL_AGENT_TOOLS = [
     },
 ]
 
+ARTIFACT_HTML_GUIDE = (
+    "html is the body of a small self-contained page: inline <style> and <script> are fine, but there is no network, "
+    "so no CDNs, fetch, external images or fonts; draw charts with inline SVG or <canvas>. It is shown inside a note "
+    "in the app's theme: leave the page background alone, and use the CSS variables --text, --muted, --border, "
+    "--surface, --accent, --chart-1 to --chart-6, --radius, --font-sans and --font-mono instead of fixed colours, so "
+    "it works in light and dark mode. Keep it calm and plain, like the rest of Sediment: one idea per artifact, small "
+    "labels, no titles repeating the artifact title, no gradients or emoji. Give charts a fixed pixel height and let "
+    "the width be fluid. Keep it under 30,000 characters."
+)
+ARTIFACT_SOURCES_SCHEMA = {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 12,
+    "description": (
+        "Where the content comes from. Every number, date or claim shown must come from one of these: a canvas paper "
+        "(paperId) or a link returned by a tool (url). Shown under the artifact."
+    ),
+    "items": {
+        "type": "object",
+        "properties": {
+            "label": {"type": "string", "description": "Short citation, e.g. 'Vaswani et al. 2017'."},
+            "paperId": {"type": "string", "description": "OpenAlex ID of a paper on the canvas."},
+            "url": {"type": "string", "description": "http(s) link returned by a tool."},
+        },
+        "required": ["label"],
+        "additionalProperties": False,
+    },
+}
+ARTIFACT_REQUEST_SCHEMA = {
+    "type": "string",
+    "description": "The researcher's exact words in this message asking for it or agreeing to your offer.",
+}
+ARTIFACT_TOOLS = [
+    {
+        "name": "create_canvas_artifact",
+        "description": (
+            "Put an artifact on the canvas: a small HTML page such as a chart, timeline, comparison table, diagram or "
+            "interactive explainer. Generating one is slow and expensive, so only use it when the researcher asks "
+            "for a visual or interactive view, or has just accepted your offer of one; quote their words in "
+            "researcherRequest. Otherwise answer in text and, if a visual would clearly help, offer it in one line. "
+            + ARTIFACT_HTML_GUIDE
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Short title shown on the note."},
+                "description": {"type": "string", "description": "One sentence on what it shows."},
+                "html": {"type": "string"},
+                "sources": ARTIFACT_SOURCES_SCHEMA,
+                "connectToPaperIds": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
+                "researcherRequest": ARTIFACT_REQUEST_SCHEMA,
+            },
+            "required": ["title", "description", "html", "sources", "researcherRequest"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "update_canvas_artifact",
+        "description": (
+            "Change an artifact already on the canvas, only when the researcher asks. Fields left out stay as they "
+            "are; html replaces the whole page, so read it first with read_canvas_artifact. " + ARTIFACT_HTML_GUIDE
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "noteId": {"type": "string"},
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "html": {"type": "string"},
+                "sources": ARTIFACT_SOURCES_SCHEMA,
+                "researcherRequest": ARTIFACT_REQUEST_SCHEMA,
+            },
+            "required": ["noteId", "researcherRequest"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "read_canvas_artifact",
+        "description": "Read an artifact's HTML and sources, before changing it or when asked what it shows.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"noteId": {"type": "string"}},
+            "required": ["noteId"],
+            "additionalProperties": False,
+        },
+    },
+]
+ARTIFACT_TOOL_NAMES = frozenset(tool["name"] for tool in ARTIFACT_TOOLS)
+GLOBAL_AGENT_TOOLS.extend(ARTIFACT_TOOLS)
+
 GLOBAL_AGENT_SYSTEM_PROMPT = """You are the research agent inside Sediment, a visual canvas for research. A researcher builds a board of paper cards and notes there, and you are the collaborator they talk to while doing it. The canvas is the shared source of truth: what is on it is what the two of you have decided matters. The chat is how they steer.
 
 The state of the canvas is given to you at the start of every message. Read it before answering; it may have changed since your last reply, because the researcher can also add, move, link and delete things by hand.
@@ -559,6 +649,11 @@ Notes and colours:
 - Read notes with read_timeline_notes before answering questions about them or changing them. Create, edit, delete, connect or disconnect notes only when the researcher asks, with one exception: when a paper the researcher wants on the canvas cannot be found in OpenAlex after a real search, create one "todo" note in amber saying so, with the title, authors, year and a link if you have one, and connect it to the canvas paper it relates to if there is one. Say in your reply that you left the note. A request to connect a note always goes through update_timeline_notes, even when a paper is tagged as its target; update_canvas_papers only links papers to papers.
 - Each canvas paper's border colour, if it has one, is listed as "color" in the canvas state. "accent" is the neutral colour, shown as white in dark mode and black in light mode, so a researcher who says white or black means accent. read_timeline_node_colors returns the same information filtered by colour. Change a paper's colour only when asked.
 - The canvas state lists each note's kind, colour, the start of its text and the papers it is connected to. Read the full text with read_timeline_notes when the start is not enough.
+
+Artifacts:
+- An artifact is a small HTML page on the canvas: a chart, timeline, table, diagram or interactive explainer. Making one costs far more than a reply, so make one only when the researcher asks for something visual or interactive, or accepts your offer. When a visual would clearly help, offer it in one line instead of making it.
+- Build it from data you have: canvas papers and tool results. Never invent numbers. If a value is approximate or your inference, label it so inside the artifact. List every source in sources.
+- Before making one, gather what it needs (for example search or read references first), then create it in one call. Say in your reply what it shows.
 
 Tagged papers: papers the researcher tagged with @ are the subject of the message. Resolve "this paper", "it" and "they" against them instead of asking which paper is meant, unless the message is about a note.
 
@@ -820,6 +915,7 @@ Rules:
         mentioned_paper_ids: list[str] | None = None,
         pending_action: dict[str, Any] | None = None,
         timeline_note_index: list[dict[str, Any]] | None = None,
+        artifact_index: list[dict[str, Any]] | None = None,
         canvas_edges: list[dict[str, Any]] | None = None,
         known_candidates: list[dict[str, Any]] | None = None,
         canvas_details: dict[str, Any] | None = None,
@@ -884,6 +980,9 @@ Papers you found earlier in this conversation (not on the canvas; addable by ID 
 Canvas notes (kind, colour, start of the text, connected papers; read_timeline_notes has the full text):
 {json.dumps(timeline_note_index or [], indent=2)}
 
+Artifacts on the canvas (read_canvas_artifact has the HTML):
+{json.dumps(artifact_index, indent=2) if artifact_index else "None"}
+
 Prior conversation summary:
 {summary or "None"}
 
@@ -905,7 +1004,8 @@ User message:
                 break
             needs_final_answer = False
             response = await self._message(
-                max_tokens=1600,
+                # Room for an artifact's HTML; a normal reply stops long before this.
+                max_tokens=AGENT_MAX_OUTPUT_TOKENS,
                 system=_agent_system_prompt(),
                 messages=messages,
                 tools=_agent_tools(),
@@ -931,7 +1031,7 @@ User message:
                 tool_input = tool_use.input if isinstance(tool_use.input, dict) else {}
                 record = {
                     "name": tool_use.name,
-                    "input": tool_input,
+                    "input": _input_without_html(tool_input),
                     "status": "started",
                 }
                 tool_records.append(record)
@@ -951,7 +1051,7 @@ User message:
                 return {
                     "type": "tool_result",
                     "tool_use_id": tool_use.id,
-                    "content": json.dumps(result, ensure_ascii=False),
+                    "content": json.dumps(_result_without_artifact_html(result), ensure_ascii=False),
                     "is_error": result.get("status") == "error",
                 }
 
@@ -1043,7 +1143,7 @@ User message:
             record["result"]
             for record in tool_records
             if (
-                record.get("name") in {"create_timeline_notes", "update_timeline_notes"}
+                record.get("name") in {"create_timeline_notes", "update_timeline_notes", *ARTIFACT_TOOL_NAMES}
                 and record.get("status") == "completed"
                 and isinstance(record.get("result"), dict)
                 and (
@@ -1517,6 +1617,34 @@ def _web_search_result_count(response: Any) -> int:
         for block in getattr(response, "content", []) or []
         if getattr(block, "type", None) == "web_search_tool_result"
     )
+
+
+AGENT_MAX_OUTPUT_TOKENS = 8000
+
+
+def _input_without_html(tool_input: dict[str, Any]) -> dict[str, Any]:
+    """An artifact's HTML is kept once, in the note it creates, not again in the chat history's record of the call."""
+    if isinstance(tool_input.get("html"), str):
+        return {**tool_input, "html": f"<{len(tool_input['html'])} characters>"}
+    return tool_input
+
+
+def _result_without_artifact_html(result: dict[str, Any]) -> dict[str, Any]:
+    """What the model is told after making an artifact: not its own HTML again, which would double the cost."""
+    def strip(note: Any) -> Any:
+        if isinstance(note, dict) and isinstance(note.get("artifact"), dict):
+            return {**note, "artifact": {key: value for key, value in note["artifact"].items() if key != "html"}}
+        return note
+    if not isinstance(result.get("createdNotes"), list) and not isinstance(result.get("updatedNotes"), list):
+        return result
+    return {
+        **result,
+        "createdNotes": [strip(note) for note in result.get("createdNotes") or []],
+        "updatedNotes": [
+            {**update, "patch": strip(update.get("patch"))} if isinstance(update, dict) else update
+            for update in result.get("updatedNotes") or []
+        ],
+    }
 
 
 def _compact_tool_result(result: dict[str, Any]) -> dict[str, Any]:

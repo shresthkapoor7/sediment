@@ -38,6 +38,7 @@ from ..services.paper_access import PaperAccessChecker
 from ..services.paper_ingestion import IngestionError, PaperIngestionService
 from ..services.paper_retrieval import PaperRetrievalService, RetrievalError
 from ..services.special_notes import is_special_note
+from ..services.artifacts import MAX_ARTIFACTS_PER_CANVAS, artifacts_from_graph, build_artifact, is_artifact_note
 from ..services.usage_limiter import limiter
 from ..actor import Actor, current_actor, owned_by
 from .papers import resolve_identifier
@@ -122,7 +123,7 @@ def _note_context_from_graph(graph_data: object) -> dict[str, list[dict[str, str
         for note_id, raw_note in raw_notes.items():
             if not isinstance(raw_note, dict):
                 continue
-            if is_special_note(raw_note):
+            if is_special_note(raw_note) or is_artifact_note(raw_note):
                 continue
             resolved_id = str(note_id).strip()
             text = str(raw_note.get("text") or "").strip()
@@ -663,6 +664,12 @@ def _tool_status_message(name: str, state: str) -> str:
         return "Creating canvas notes" if state == "started" else "Canvas notes created"
     if name == "update_timeline_notes":
         return "Updating canvas notes" if state == "started" else "Canvas notes updated"
+    if name == "create_canvas_artifact":
+        return "Making an artifact" if state == "started" else "Artifact added"
+    if name == "update_canvas_artifact":
+        return "Updating the artifact" if state == "started" else "Artifact updated"
+    if name == "read_canvas_artifact":
+        return "Reading the artifact" if state == "started" else "Artifact read"
     if name == "check_paper_access":
         return "Checking paper access" if state == "started" else "Checked paper access"
     if name == "retrieve_paper_content":
@@ -902,6 +909,19 @@ async def _run_global_chat(req: GlobalChatRequest, actor: Actor, event_emitter: 
             return None
         note_connections.append(connection)
         return connection
+
+    # Artifacts: which are on the canvas comes from the browser when it says, their HTML from the saved canvas.
+    saved_artifacts = artifacts_from_graph(graph_data)
+    artifacts_by_id: dict[str, dict[str, Any]] = (
+        {item.id: {"title": item.title, "description": item.description, **saved_artifacts.get(item.id, {})}
+         for item in req.artifactContext}
+        if req.artifactContext is not None
+        else dict(saved_artifacts)
+    )
+    artifact_index = [
+        {"id": note_id, "title": artifact.get("title") or "", "description": artifact.get("description") or ""}
+        for note_id, artifact in artifacts_by_id.items()
+    ]
 
     new_canvas = _is_new_canvas(req, context)
 
@@ -1381,6 +1401,80 @@ async def _run_global_chat(req: GlobalChatRequest, actor: Actor, event_emitter: 
             })
             return result
 
+        if name in {"create_canvas_artifact", "update_canvas_artifact"}:
+            creating = name == "create_canvas_artifact"
+            refused: str | None = None
+            if not _quotes_question(tool_input.get("researcherRequest"), req.question):
+                refused = (
+                    "Only make or change an artifact when the researcher asks for it in this message; quote their "
+                    "words in researcherRequest. Otherwise offer it in one line."
+                )
+            note_id = str(tool_input.get("noteId") or "").strip()
+            existing = None if creating else artifacts_by_id.get(note_id)
+            if not refused and not creating and existing is None:
+                refused = "artifact_not_found"
+            if not refused and not creating and "html" not in tool_input and not existing.get("html"):
+                refused = "artifact_html_unavailable"
+            if not refused and creating and len(artifacts_by_id) >= MAX_ARTIFACTS_PER_CANVAS:
+                refused = f"artifact_limit_reached ({MAX_ARTIFACTS_PER_CANVAS} per canvas)"
+            artifact = None
+            if not refused:
+                artifact, refused = build_artifact(tool_input, resolve_current_paper_id, existing)
+            if refused or artifact is None:
+                result = {"status": "skipped", "reason": refused or "invalid_artifact"}
+                await _emit(event_emitter, "tool_completed", {"name": name, "status": "skipped", "result": result})
+                return result
+            connections: list[dict[str, str]] = []
+            skipped: list[dict[str, str]] = []
+            if creating:
+                note_id = f"note-artifact-{uuid4().hex[:12]}"
+                note = {"id": note_id, "text": artifact["title"], "kind": "artifact", "color": "paper", "artifact": artifact}
+                artifacts_by_id[note_id] = artifact
+                # Connections are checked against notes the agent knows; the artifact note is one of them now.
+                notes_by_id[note_id] = {"id": note_id, "text": artifact["title"], "kind": "field_note", "color": "paper"}
+                raw_ids = tool_input.get("connectToPaperIds") if isinstance(tool_input.get("connectToPaperIds"), list) else []
+                for paper_id in raw_ids[:5]:
+                    connection = add_note_connection(note_id, paper_id, "about", skipped)
+                    if connection:
+                        connections.append(connection)
+                notes_by_id.pop(note_id, None)
+                created, updated = [note], []
+            else:
+                artifacts_by_id[note_id] = artifact
+                created, updated = [], [{"noteId": note_id, "patch": {"text": artifact["title"], "artifact": artifact}}]
+            result = {
+                "status": "completed",
+                "artifactId": note_id,
+                "createdNotes": created,
+                "updatedNotes": updated,
+                "deletedNoteIds": [],
+                "connections": connections,
+                "disconnections": [],
+                "skipped": skipped,
+            }
+            await _emit(event_emitter, "tool_completed", {
+                "name": name,
+                "status": result["status"],
+                "result": _compact_tool_result_for_event(result),
+            })
+            return result
+
+        if name == "read_canvas_artifact":
+            note_id = str(tool_input.get("noteId") or "").strip()
+            artifact = artifacts_by_id.get(note_id)
+            if artifact is None:
+                result = {"status": "error", "message": "artifact_not_found"}
+            elif not artifact.get("html"):
+                result = {"status": "error", "message": "This artifact has not been saved yet; try again in a moment."}
+            else:
+                result = {"status": "completed", "artifactId": note_id, **artifact}
+            await _emit(event_emitter, "tool_completed", {
+                "name": name,
+                "status": result["status"],
+                "result": {"status": result["status"]},
+            })
+            return result
+
         if name == "update_timeline_notes":
             updated_notes: list[dict[str, Any]] = []
             deleted_note_ids: list[str] = []
@@ -1631,6 +1725,7 @@ async def _run_global_chat(req: GlobalChatRequest, actor: Actor, event_emitter: 
             mentioned_paper_ids=mentioned_paper_ids,
             pending_action=pending_action,
             timeline_note_index=timeline_note_index,
+            artifact_index=artifact_index,
             canvas_edges=(
                 [edge.model_dump() for edge in req.edges]
                 if req.edges is not None

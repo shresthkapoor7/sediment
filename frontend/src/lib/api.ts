@@ -262,11 +262,12 @@ export async function streamChatAboutTimeline(
   nodeColorContext?: TimelineNodeColorChange[],
   edges?: { parentPaperId: string; childPaperId: string }[],
   canvas?: CanvasDetails,
+  artifactContext?: { id: string; title: string; description: string }[],
 ): Promise<GlobalChatResponse | null> {
   const response = await apiFetch(`${EXPENSIVE_API_BASE}/api/chat/global/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...identityHeaders() },
-    body: JSON.stringify({ ...(persistence ?? {}), papers, ...(edges ? { edges } : {}), question, mentionedPaperIds, ...(noteContext ? { noteContext } : {}), ...(nodeColorContext ? { nodeColorContext } : {}), ...(canvas ? { canvas } : {}) }),
+    body: JSON.stringify({ ...(persistence ?? {}), papers, ...(edges ? { edges } : {}), question, mentionedPaperIds, ...(noteContext ? { noteContext } : {}), ...(nodeColorContext ? { nodeColorContext } : {}), ...(canvas ? { canvas } : {}), ...(artifactContext ? { artifactContext } : {}) }),
   });
 
   if (!response.ok || !response.body) {

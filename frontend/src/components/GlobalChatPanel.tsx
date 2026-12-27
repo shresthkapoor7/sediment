@@ -12,6 +12,7 @@ import { createChat, deleteChat, listChats, openChatSession, streamChatAboutTime
 import { ChatTabs, chatPanelId, chatTabId, type ChatTabItem } from "./ChatTabs";
 import { DETAIL_PANEL_DEFAULT_WIDTH, DETAIL_PANEL_MAX_WIDTH, DETAIL_PANEL_MIN_WIDTH, DETAIL_PANEL_WIDTH_KEY } from "@/lib/detail-panel";
 import { isSpecialNote } from "@/lib/note-style";
+import { isArtifactNote } from "@/lib/artifact";
 import {
   CanvasDetails,
   CanvasDetailsChange,
@@ -468,7 +469,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
     ...(n.group ? { group: n.group.slice(0, 48) } : {}),
   }));
   const noteCount = Object.values(data.notes ?? {}).filter(
-    (note) => note.id && note.text.trim() && !isSpecialNote(note),
+    (note) => note.id && note.text.trim() && !isSpecialNote(note) && !isArtifactNote(note),
   ).length;
   const mentionOptions = papers
     .filter((paper) => !mentionedPaperIds.includes(paper.openalexId))
@@ -491,7 +492,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
 
   const buildNoteContext = useCallback((): TimelineNoteContext => {
     const agentNotes = Object.values(data.notes ?? {})
-      .filter((note) => note.id && note.text.trim() && !isSpecialNote(note));
+      .filter((note) => note.id && note.text.trim() && !isSpecialNote(note) && !isArtifactNote(note));
     const agentNoteIds = new Set(agentNotes.map((note) => note.id));
     return {
       notes: agentNotes
@@ -510,6 +511,14 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
       .filter((connection): connection is { noteId: string; paperId: string; relation: TimelineNoteRelation } => Boolean(connection)),
     };
   }, [data]);
+  // Artifacts are listed by title only; the agent reads one's HTML when it needs it.
+  const buildArtifactContext = useCallback(() => (
+    Object.values(data.notes ?? {}).flatMap((note) => (
+      note.artifact
+        ? [{ id: note.id, title: note.artifact.title.slice(0, 200), description: (note.artifact.description ?? "").slice(0, 600) }]
+        : []
+    )).slice(0, 50)
+  ), [data.notes]);
   const buildNodeColorContext = useCallback((): TimelineNodeColorChange[] => (
     Object.values(data.nodes).flatMap((node) => (
       node.annotation?.borderColor
@@ -744,6 +753,7 @@ export function GlobalChatPanel({ data, open, onOpenChange, onHighlight, onMenti
         nodeColorContext,
         buildEdges(),
         canvasDetails,
+        buildArtifactContext(),
       );
       if (res) {
         applyReturnedLineageChanges(res.lineageChanges);
@@ -1357,6 +1367,15 @@ function globalToolLabel(name: string, status?: string, result?: Record<string, 
     const count = typeof result?.updatedNoteCount === "number" ? result.updatedNoteCount : null;
     return count === null ? "Updating canvas notes" : `Updated ${count} canvas note${count === 1 ? "" : "s"}`;
   }
+  if (name === "create_canvas_artifact") {
+    if (status === "started") return "Making an artifact";
+    return status === "completed" ? "Added an artifact" : "Artifact not made";
+  }
+  if (name === "update_canvas_artifact") {
+    if (status === "started") return "Updating the artifact";
+    return status === "completed" ? "Updated the artifact" : "Artifact not changed";
+  }
+  if (name === "read_canvas_artifact") return status === "started" ? "Reading the artifact" : "Read the artifact";
   if (name === "check_paper_access") return status === "started" ? "Checking paper access" : "Checked paper access";
   if (name === "retrieve_paper_content") {
     if (status === "needs_confirmation") return "Complete paper access needs confirmation";

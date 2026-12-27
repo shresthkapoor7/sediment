@@ -18,3 +18,12 @@
 /* Takes the row up to the author pictures. */
 .link { flex: 1 1 0; min-width: 0; padding: .375rem .5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-secondary); font: 400 .625rem/1.5 var(--font-mono), monospace; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
 .link[data-linked] { color: var(--text-primary); }
+
+/* Artifacts: a still picture of the page, opened to run it. */
+.artifact { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: .375rem .75rem .75rem; gap: .5rem; }
+.artifactTitle { margin: 0; color: var(--text-primary); font: 500 .875rem/1.35 var(--font-sans), sans-serif; overflow-wrap: break-word; }
+.artifactPreview { flex: 1 1 auto; min-height: 0; overflow: hidden; border-radius: .375rem; background: var(--bg-primary); }
+.artifactFoot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--text-tertiary); font: 400 .625rem/1.5 var(--font-mono), monospace; letter-spacing: .04em; text-transform: uppercase; }
+.artifactOpen { display: inline-flex; align-items: center; gap: .3125rem; padding: .3125rem .5rem; border: 0; border-radius: .375rem; background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-secondary); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.artifactOpen:hover { color: var(--text-primary); }
+.artifactMissing { margin: 0; padding: .5rem .75rem .75rem; color: var(--text-tertiary); font-size: .8125rem; }

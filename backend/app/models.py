@@ -254,6 +254,13 @@ class CanvasEdgeSnapshot(StrictRequestModel):
     childPaperId: str = Field(min_length=1, max_length=MAX_OPENALEX_ID_LENGTH)
 
 
+class ArtifactSnapshot(StrictRequestModel):
+    """An artifact on the canvas as the agent is told about it: never its HTML, which it reads on request."""
+    id: str = Field(min_length=1, max_length=MAX_NOTE_ID_LENGTH)
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=600)
+
+
 class GlobalChatRequest(StrictRequestModel):
     graphId: Optional[str] = Field(default=None, max_length=MAX_GRAPH_ID_LENGTH)
     userId: Optional[str] = Field(default=None, max_length=MAX_USER_ID_LENGTH)
@@ -268,6 +275,7 @@ class GlobalChatRequest(StrictRequestModel):
     noteContext: Optional[TimelineNoteContext] = None
     nodeColorContext: Optional[list[TimelineNodeColorSnapshot]] = Field(default=None, max_length=MAX_TIMELINE_PAPERS)
     canvas: Optional[CanvasDetailsSnapshot] = None
+    artifactContext: Optional[list[ArtifactSnapshot]] = Field(default=None, max_length=50)
 
     @model_validator(mode="after")
     def validate_persistence_context(self):
