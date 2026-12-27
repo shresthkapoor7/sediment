@@ -1,0 +1,72 @@
+name: PR checks
+
+# pull_request_target runs with this repo's token so it can comment on and
+# close pull requests from forks. It never checks out or runs the PR's code.
+on:
+  pull_request_target:
+    types: [opened, reopened, edited]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.pull_request.user.login != github.repository_owner &&
+      github.event.pull_request.user.type != 'Bot'
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            const author = pr.user.login;
+            const action = context.payload.action;
+
+            // 1. Star check, on open and reopen.
+            if (action !== 'edited') {
+              let starred = false;
+              try {
+                // Lists the author's public stars; stop once the repo is found.
+                for await (const page of github.paginate.iterator(
+                  github.rest.activity.listReposStarredByUser,
+                  { username: author, per_page: 100 },
+                )) {
+                  if (page.data.some(r => r.full_name === `${owner}/${repo}`)) { starred = true; break; }
+                }
+              } catch (e) {
+                core.warning(`Couldn't read stars for ${author}: ${e.message}`);
+                starred = true; // don't close on an API hiccup
+              }
+              if (!starred) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body:
+                  `Thanks for the pull request! To keep out AI agents running around as humans, ` +
+                  `we ask contributors to star the repo first. Star it, then reopen this pull request.` });
+                await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
+                return;
+              }
+            }
+
+            // 2. Linked issue check: label PRs that don't reference an open issue.
+            const label = 'no linked issue';
+            const refs = [...(pr.body || '').matchAll(/(?:^|[^\w/])#(\d+)\b/g)].map(m => Number(m[1]));
+            let linked = false;
+            for (const n of new Set(refs)) {
+              try {
+                const { data } = await github.rest.issues.get({ owner, repo, issue_number: n });
+                if (!data.pull_request) { linked = true; break; }
+              } catch {}
+            }
+            const has = pr.labels.some(l => l.name === label);
+            if (!linked && !has) {
+              await github.rest.issues.addLabels({ owner, repo, issue_number: pr.number, labels: [label] });
+              if (action === 'opened') {
+                await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body:
+                  `This pull request doesn't mention an issue. Please add the one it addresses ` +
+                  `(for example \`Closes #123\`) to the description.` });
+              }
+            } else if (linked && has) {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number: pr.number, name: label });
+            }

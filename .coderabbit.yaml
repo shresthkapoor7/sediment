@@ -1,0 +1,4 @@
+# Reviews run only when asked: comment "@coderabbitai review" on a pull request.
+reviews:
+  auto_review:
+    enabled: false
